@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>🚀 CLICK MANIA EXTREME 🚀</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <!-- Main Menu -->
+    <div id="mainMenu" class="menu-screen">
+        <div class="stars" id="menuStars"></div>
+        <div class="menu-content">
+            <h1 class="game-title">🚀 CLICK MANIA<br>EXTREME 🚀</h1>
+            <div class="menu-buttons">
+                <button class="menu-btn primary">🎮 START GAME</button>
+                <button class="menu-btn">⚙️ SETTINGS</button>
+                <button class="menu-btn">🏆 LEADERBOARD</button>
+                <button class="menu-btn">📖 HOW TO PLAY</button>
+            </div>
+            <div class="version-info">v2.0 - Enhanced Edition</div>
+        </div>
+    </div>
+
+    <!-- Settings Menu -->
+    <div id="settingsMenu" class="menu-screen hidden">
+        <div class="stars" id="settingsStars"></div>
+        <div class="menu-content">
+            <h2 class="menu-title">⚙️ SETTINGS</h2>
+            <div class="settings-grid">
+                <div class="setting-item">
+                    <label>🎵 Sound Effects</label>
+                    <button class="toggle-btn" id="soundToggle">ON</button>
+                </div>
+                <div class="setting-item">
+                    <label>📳 Vibration</label>
+                    <button class="toggle-btn" id="vibrationToggle">ON</button>
+                </div>
+                <div class="setting-item">
+                    <label>🎯 Difficulty</label>
+                    <select id="difficultySelect">
+                        <option value="easy">Easy</option>
+                        <option value="normal" selected>Normal</option>
+                        <option value="hard">Hard</option>
+                        <option value="extreme">Extreme</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label>⏱️ Game Mode</label>
+                    <select id="gameModeSelect">
+                        <option value="classic" selected>Classic (60s)</option>
+                        <option value="sprint">Sprint (30s)</option>
+                        <option value="marathon">Marathon (120s)</option>
+                        <option value="endless">Endless</option>
+                    </select>
+                </div>
+            </div>
+            <button class="menu-btn">← BACK TO MENU</button>
+        </div>
+    </div>
+
+    <!-- Leaderboard -->
+    <div id="leaderboard" class="menu-screen hidden">
+        <div class="stars" id="leaderboardStars"></div>
+        <div class="menu-content">
+            <h2 class="menu-title">🏆 LEADERBOARD</h2>
+            <div class="leaderboard-list" id="leaderboardList"></div>
+            <button class="menu-btn secondary">🗑️ CLEAR SCORES</button>
+            <button class="menu-btn">← BACK TO MENU</button>
+        </div>
+    </div>
+
+    <!-- Instructions -->
+    <div id="instructions" class="menu-screen hidden">
+        <div class="stars" id="instructionsStars"></div>
+        <div class="menu-content">
+            <h2 class="menu-title">📖 HOW TO PLAY</h2>
+            <div class="instructions-content">
+                <div class="instruction-item">
+                    <span class="instruction-icon">🎯</span>
+                    <div class="instruction-text"><strong>OBJECTIVE</strong><br>Click the moving target as many times as possible before time runs out!</div>
+                </div>
+                <div class="instruction-item">
+                    <span class="instruction-icon">🔥</span>
+                    <div class="instruction-text"><strong>COMBOS</strong><br>Hit 5+ consecutive clicks to activate multiplier bonuses!</div>
+                </div>
+                <div class="instruction-item">
+                    <span class="instruction-icon">⚡</span>
+                    <div class="instruction-text"><strong>POWER-UPS</strong><br>Collect special items: ⚡(+15s) 🔥(+2x) 💎(+50pts) ⭐(+5 combo)</div>
+                </div>
+                <div class="instruction-item">
+                    <span class="instruction-icon">📈</span>
+                    <div class="instruction-text"><strong>LEVELS</strong><br>Complete 10 clicks per level. Higher levels = smaller targets!</div>
+                </div>
+            </div>
+            <button class="menu-btn">← BACK TO MENU</button>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="gameScreen" class="hidden">
+        <div class="stars" id="gameStars"></div>
+        <div class="game-ui">
+            <div class="score-display">🎯 SCORE: <span id="score">0</span></div>
+            <div class="level-display">⚡ LEVEL: <span id="level">1</span></div>
+            <div class="timer-display">⏰ <span id="timer">60</span>s</div>
+            <button class="pause-btn">⏸️</button>
+        </div>
+        <div class="multiplier-display" id="multiplier">
+            🔥 MULTIPLIER x<span id="multiplierValue">1</span>
+        </div>
+        <button class="target-button" id="targetButton">🚀 CLICK ME! 🚀</button>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pauseMenu" class="overlay-menu hidden">
+        <div class="pause-content">
+            <h2>⏸️ GAME PAUSED</h2>
+            <div class="pause-buttons">
+                <button class="menu-btn primary">▶️ RESUME</button>
+                <button class="menu-btn">🔄 RESTART</button>
+                <button class="menu-btn">🏠 MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="overlay-menu hidden">
+        <div class="game-over-content">
+            <h2>🎮 GAME OVER! 🎮</h2>
+            <div class="final-stats" id="finalStats"></div>
+            <div class="name-input" id="nameInput" style="display: none;">
+                <input type="text" id="playerName" placeholder="Enter your name" maxlength="10" />
+                <button>💾 SAVE SCORE</button>
+            </div>
+            <div class="game-over-buttons">
+                <button class="menu-btn primary">🚀 PLAY AGAIN</button>
+                <button class="menu-btn">🏠 MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
