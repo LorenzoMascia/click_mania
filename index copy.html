@@ -1,0 +1,961 @@
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>🚀 CLICK MANIA EXTREME - MULTIPLAYER 🚀</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Orbitron', monospace;
+            background: linear-gradient(45deg, #0f0f23, #1a1a3e, #2d1b69, #0f0f23); 
+            background-size: 400% 400%;
+            animation: gradientShift 4s ease infinite;
+            overflow: hidden;
+            height: 100vh;
+            touch-action: manipulation;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .hidden { display: none !important; }
+
+        .stars {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            animation: twinkle 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.3; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* Menu Styles */
+        .menu-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .menu-content {
+            text-align: center;
+            z-index: 1001;
+            max-width: 90%;
+            width: 500px;
+        }
+
+        .game-title {
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: #00ffff;
+            text-shadow: 0 0 30px #00ffff;
+            margin-bottom: 30px;
+            animation: titlePulse 2s ease-in-out infinite alternate;
+            line-height: 1.2;
+        }
+
+        @keyframes titlePulse {
+            0% { text-shadow: 0 0 30px #00ffff; }
+            100% { text-shadow: 0 0 50px #00ffff, 0 0 70px #00ffff; }
+        }
+
+        .menu-title {
+            font-size: 2.5rem;
+            color: #ffd700;
+            text-shadow: 0 0 20px #ffd700;
+            margin-bottom: 30px;
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .menu-btn {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-family: 'Orbitron', monospace;
+            font-weight: 700;
+            background: linear-gradient(45deg, #333, #555);
+            color: white;
+            border: 2px solid #666;
+            border-radius: 30px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            text-decoration: none;
+        }
+
+        .menu-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            background: linear-gradient(45deg, #555, #777);
+        }
+
+        .menu-btn.primary {
+            background: linear-gradient(45deg, #ff6b6b, #ff8e53);
+            border-color: #fff;
+            box-shadow: 0 0 30px rgba(255, 107, 107, 0.6);
+        }
+
+        .menu-btn.multiplayer {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            border-color: #fff;
+            box-shadow: 0 0 30px rgba(78, 205, 196, 0.6);
+        }
+
+        .menu-btn.primary:hover, .menu-btn.multiplayer:hover {
+            box-shadow: 0 10px 30px rgba(255, 107, 107, 0.8);
+        }
+
+        .version-info {
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 20px;
+        }
+
+        /* Multiplayer Styles */
+        .multiplayer-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            z-index: 1000;
+        }
+
+        .player-side {
+            width: 50%;
+            height: 100%;
+            position: relative;
+            border-right: 2px solid #00ffff;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .player-side.right {
+            border-right: none;
+            border-left: 2px solid #00ffff;
+        }
+
+        .player-header {
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            text-align: center;
+            border-bottom: 2px solid #00ffff;
+        }
+
+        .player-name {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #00ffff;
+            text-shadow: 0 0 20px #00ffff;
+        }
+
+        .player-score {
+            font-size: 1.2rem;
+            color: #ffd700;
+            margin-top: 5px;
+        }
+
+        .player-game-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .waiting-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0,0,0,0.5);
+        }
+
+        .waiting-text {
+            font-size: 2rem;
+            color: #00ffff;
+            text-shadow: 0 0 30px #00ffff;
+            animation: pulse 2s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+
+        .loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0,0,0,0.7);
+        }
+
+        .loading-spinner {
+            width: 80px;
+            height: 80px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-left: 4px solid #00ffff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1.5rem;
+            color: #ffd700;
+            text-shadow: 0 0 20px #ffd700;
+        }
+
+        .countdown-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .countdown-number {
+            font-size: 10rem;
+            font-weight: 900;
+            color: #ff6b6b;
+            text-shadow: 0 0 50px #ff6b6b;
+            animation: countdownPulse 1s ease-out;
+        }
+
+        @keyframes countdownPulse {
+            0% { transform: scale(0); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .countdown-number.go {
+            color: #4ecdc4;
+            text-shadow: 0 0 50px #4ecdc4;
+        }
+
+        /* Game Styles */
+        .game-ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+        }
+
+        .score-display, .timer-display {
+            font-size: 1.2rem;
+            font-weight: 900;
+            text-shadow: 0 0 20px currentColor;
+        }
+
+        .score-display { color: #00ffff; }
+        .timer-display { color: #ff6b6b; }
+
+        .target-button {
+            position: absolute;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            font-family: 'Orbitron', monospace;
+            background: linear-gradient(45deg, #ff6b6b, #ff8e53, #ff6b6b);
+            background-size: 200% 200%;
+            color: white;
+            border: 3px solid #fff;
+            border-radius: 50px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 0 30px rgba(255, 107, 107, 0.8);
+            animation: buttonPulse 2s ease-in-out infinite, gradientMove 3s ease infinite;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 500;
+            touch-action: manipulation;
+        }
+
+        @keyframes buttonPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes gradientMove {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .target-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 50px rgba(255, 107, 107, 1);
+        }
+
+        .target-button:active {
+            transform: scale(0.95);
+        }
+
+        /* Global Leaderboard */
+        .global-leaderboard {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .leaderboard-entry {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            border-left: 4px solid #ffd700;
+        }
+
+        .leaderboard-entry:nth-child(1) { border-left-color: #ffd700; }
+        .leaderboard-entry:nth-child(2) { border-left-color: #c0c0c0; }
+        .leaderboard-entry:nth-child(3) { border-left-color: #cd7f32; }
+
+        .leaderboard-rank {
+            font-weight: 900;
+            font-size: 1.2rem;
+            color: #ffd700;
+            min-width: 40px;
+        }
+
+        .leaderboard-name {
+            color: #fff;
+            font-weight: 600;
+            flex-grow: 1;
+            text-align: left;
+            margin-left: 15px;
+        }
+
+        .leaderboard-points {
+            color: #00ffff;
+            font-weight: 700;
+        }
+
+        .match-result {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .result-content {
+            text-align: center;
+            background: rgba(0,0,0,0.8);
+            padding: 40px;
+            border-radius: 20px;
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 50px rgba(0,255,255,0.3);
+            max-width: 90%;
+            width: 500px;
+        }
+
+        .result-title {
+            font-size: 3rem;
+            font-weight: 900;
+            margin-bottom: 20px;
+            text-shadow: 0 0 30px currentColor;
+        }
+
+        .result-title.win {
+            color: #4ecdc4;
+        }
+
+        .result-title.lose {
+            color: #ff6b6b;
+        }
+
+        .result-title.draw {
+            color: #ffd700;
+        }
+
+        .result-stats {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .stat-value {
+            color: #ffd700;
+            font-weight: 700;
+        }
+
+        .points-change {
+            font-size: 1.5rem;
+            font-weight: 900;
+            margin: 20px 0;
+        }
+
+        .points-change.positive {
+            color: #4ecdc4;
+        }
+
+        .points-change.negative {
+            color: #ff6b6b;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+
+        @media (max-width: 768px) {
+            .game-title { font-size: 2.5rem; }
+            .menu-title { font-size: 2rem; }
+            .menu-btn { font-size: 1rem; padding: 12px 25px; }
+            .player-name { font-size: 1.2rem; }
+            .player-score { font-size: 1rem; }
+            .waiting-text { font-size: 1.5rem; }
+            .countdown-number { font-size: 6rem; }
+            .target-button { padding: 12px 20px; font-size: 1rem; }
+            .result-title { font-size: 2rem; }
+        }
+
+        @media (max-width: 480px) {
+            .multiplayer-screen { flex-direction: column; }
+            .player-side { width: 100%; height: 50%; border-right: none; border-bottom: 2px solid #00ffff; }
+            .player-side.right { border-left: none; border-bottom: none; }
+            .countdown-number { font-size: 4rem; }
+            .result-content { padding: 20px; margin: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Stars Background -->
+    <div class="stars" id="backgroundStars"></div>
+
+    <!-- Main Menu -->
+    <div id="mainMenu" class="menu-screen">
+        <div class="menu-content">
+            <h1 class="game-title">🚀 CLICK MANIA<br>EXTREME 🚀</h1>
+            <div class="menu-buttons">
+                <button class="menu-btn primary" id="singlePlayerBtn">🎮 SINGLE PLAYER</button>
+                <button class="menu-btn multiplayer" id="multiPlayerBtn">⚔️ MULTIPLAYER</button>
+                <button class="menu-btn" id="globalLeaderboardBtn">🌍 GLOBAL RANKING</button>
+                <button class="menu-btn" id="settingsBtn">⚙️ SETTINGS</button>
+            </div>
+            <div class="version-info">v3.0 - Multiplayer Edition</div>
+        </div>
+    </div>
+
+    <!-- Multiplayer Screen -->
+    <div id="multiplayerScreen" class="multiplayer-screen hidden">
+        <!-- Player 1 (Left Side) -->
+        <div class="player-side left" id="player1Side">
+            <div class="player-header">
+                <div class="player-name" id="player1Name">YOU</div>
+                <div class="player-score" id="player1Score">Score: 0</div>
+            </div>
+            <div class="player-game-area" id="player1GameArea">
+                <div class="waiting-screen" id="player1Waiting">
+                    <div class="waiting-text">⏳ WAITING FOR<br>OPPONENT...</div>
+                    <div style="color: #666; font-size: 1rem; margin-top: 10px;">Get ready to click!</div>
+                </div>
+                <div class="game-ui hidden" id="player1UI">
+                    <div class="score-display">🎯 <span id="player1ScoreValue">0</span></div>
+                    <div class="timer-display">⏰ <span id="gameTimer">30</span>s</div>
+                </div>
+                <button class="target-button hidden" id="player1Target">🚀 CLICK! 🚀</button>
+            </div>
+        </div>
+
+        <!-- Player 2 (Right Side) -->
+        <div class="player-side right" id="player2Side">
+            <div class="player-header">
+                <div class="player-name" id="player2Name">OPPONENT</div>
+                <div class="player-score" id="player2Score">Score: 0</div>
+            </div>
+            <div class="player-game-area" id="player2GameArea">
+                <div class="loading-screen" id="player2Loading">
+                    <div class="loading-spinner"></div>
+                    <div class="loading-text">🔍 FINDING OPPONENT...</div>
+                </div>
+                <div class="game-ui hidden" id="player2UI">
+                    <div class="score-display">🎯 <span id="player2ScoreValue">0</span></div>
+                    <div class="timer-display">👤 OPPONENT</div>
+                </div>
+                <button class="target-button hidden" id="player2Target">🚀 CLICK! 🚀</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Countdown Screen -->
+    <div id="countdownScreen" class="countdown-screen hidden">
+        <div class="countdown-number" id="countdownNumber">3</div>
+    </div>
+
+    <!-- Match Result Screen -->
+    <div id="matchResultScreen" class="match-result hidden">
+        <div class="result-content">
+            <h2 class="result-title" id="resultTitle">🏆 VICTORY! 🏆</h2>
+            <div class="result-stats" id="resultStats">
+                <!-- Stats will be populated by JavaScript -->
+            </div>
+            <div class="points-change" id="pointsChange">+25 Points!</div>
+            <div class="menu-buttons">
+                <button class="menu-btn primary" id="playAgainBtn">🚀 PLAY AGAIN</button>
+                <button class="menu-btn" id="backToMenuBtn">🏠 MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Leaderboard -->
+    <div id="globalLeaderboardScreen" class="menu-screen hidden">
+        <div class="menu-content">
+            <h2 class="menu-title">🌍 GLOBAL RANKING</h2>
+            <div class="global-leaderboard" id="globalLeaderboardList">
+                <!-- Leaderboard will be populated by JavaScript -->
+            </div>
+            <button class="menu-btn" id="backFromLeaderboardBtn">← BACK TO MENU</button>
+        </div>
+    </div>
+
+    <!-- Settings Screen -->
+    <div id="settingsScreen" class="menu-screen hidden">
+        <div class="menu-content">
+            <h2 class="menu-title">⚙️ SETTINGS</h2>
+            <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 15px; margin-bottom: 30px;">
+                <div style="color: #fff; font-size: 1.2rem; margin-bottom: 15px;">Enter Your Name:</div>
+                <input type="text" id="playerNameInput" placeholder="Your Name" maxlength="12" 
+                       style="background: rgba(0,0,0,0.5); border: 2px solid #00ffff; border-radius: 10px; padding: 10px 15px; color: white; font-family: 'Orbitron', monospace; font-size: 1rem; text-align: center; width: 100%; margin-bottom: 15px;">
+                <button class="menu-btn primary" id="saveNameBtn">💾 SAVE NAME</button>
+            </div>
+            <button class="menu-btn" id="backFromSettingsBtn">← BACK TO MENU</button>
+        </div>
+    </div>
+
+    <script>
+        // Game state management
+        class GameState {
+            constructor() {
+                this.playerName = localStorage.getItem('clickManiaPlayerName') || 'Player';
+                this.playerPoints = parseInt(localStorage.getItem('clickManiaPlayerPoints')) || 1000;
+                this.isMultiplayer = false;
+                this.currentScreen = 'mainMenu';
+                this.multiplayerGame = null;
+            }
+
+            savePlayerData() {
+                localStorage.setItem('clickManiaPlayerName', this.playerName);
+                localStorage.setItem('clickManiaPlayerPoints', this.playerPoints.toString());
+            }
+
+            updatePoints(change) {
+                this.playerPoints = Math.max(0, this.playerPoints + change);
+                this.savePlayerData();
+            }
+        }
+
+        // Multiplayer game simulation
+        class MultiplayerGame {
+            constructor(gameState) {
+                this.gameState = gameState;
+                this.player1Score = 0;
+                this.player2Score = 0;
+                this.gameTime = 30;
+                this.gameActive = false;
+                this.gameTimer = null;
+                this.player2Bot = new OpponentBot();
+                
+                this.elements = {
+                    player1Target: document.getElementById('player1Target'),
+                    player1ScoreValue: document.getElementById('player1ScoreValue'),
+                    player2ScoreValue: document.getElementById('player2ScoreValue'),
+                    gameTimer: document.getElementById('gameTimer')
+                };
+
+                this.bindEvents();
+            }
+
+            bindEvents() {
+                this.elements.player1Target.addEventListener('click', () => {
+                    if (this.gameActive) {
+                        this.handlePlayer1Click();
+                    }
+                });
+            }
+
+            async startMatchmaking() {
+                // Simulate finding opponent
+                await this.simulateMatchmaking();
+                this.startCountdown();
+            }
+
+            async simulateMatchmaking() {
+                return new Promise((resolve) => {
+                    // Simulate different connection times
+                    const connectionTime = 2000 + Math.random() * 3000;
+                    
+                    setTimeout(() => {
+                        // Hide loading, show opponent found
+                        document.getElementById('player2Loading').classList.add('hidden');
+                        document.getElementById('player2Name').textContent = this.generateOpponentName();
+                        resolve();
+                    }, connectionTime);
+                });
+            }
+
+            generateOpponentName() {
+                const names = ['ProClicker', 'SpeedDemon', 'ClickMaster', 'Lightning', 'Tornado', 'Blaze', 'Storm', 'Viper', 'Phoenix', 'Cyber'];
+                const numbers = Math.floor(Math.random() * 9999);
+                return names[Math.floor(Math.random() * names.length)] + numbers;
+            }
+
+            startCountdown() {
+                const countdownScreen = document.getElementById('countdownScreen');
+                const countdownNumber = document.getElementById('countdownNumber');
+                
+                countdownScreen.classList.remove('hidden');
+                
+                let count = 3;
+                const countdownInterval = setInterval(() => {
+                    if (count > 0) {
+                        countdownNumber.textContent = count;
+                        countdownNumber.className = 'countdown-number';
+                        this.playCountdownSound(count);
+                        count--;
+                    } else {
+                        countdownNumber.textContent = 'GO!';
+                        countdownNumber.className = 'countdown-number go';
+                        this.playCountdownSound(0);
+                        
+                        setTimeout(() => {
+                            countdownScreen.classList.add('hidden');
+                            this.startGame();
+                        }, 1000);
+                        
+                        clearInterval(countdownInterval);
+                    }
+                }, 1000);
+            }
+
+            startGame() {
+                this.gameActive = true;
+                
+                // Show game UI
+                document.getElementById('player1UI').classList.remove('hidden');
+                document.getElementById('player2UI').classList.remove('hidden');
+                document.getElementById('player1Waiting').classList.add('hidden');
+                
+                // Show targets
+                this.elements.player1Target.classList.remove('hidden');
+                document.getElementById('player2Target').classList.remove('hidden');
+                
+                // Position targets
+                this.positionPlayer1Target();
+                this.positionPlayer2Target();
+                
+                // Start opponent bot
+                this.player2Bot.start(this);
+                
+                // Start game timer
+                this.startGameTimer();
+            }
+
+            startGameTimer() {
+                this.gameTimer = setInterval(() => {
+                    this.gameTime--;
+                    this.elements.gameTimer.textContent = this.gameTime;
+                    
+                    if (this.gameTime <= 0) {
+                        this.endGame();
+                    }
+                }, 1000);
+            }
+
+            handlePlayer1Click() {
+                this.player1Score++;
+                this.elements.player1ScoreValue.textContent = this.player1Score;
+                this.positionPlayer1Target();
+                this.createClickEffect(this.elements.player1Target);
+                this.playClickSound();
+            }
+
+            positionPlayer1Target() {
+                const gameArea = document.getElementById('player1GameArea');
+                const rect = gameArea.getBoundingClientRect();
+                const maxX = rect.width - 150;
+                const maxY = rect.height - 150;
+                const minY = 80;
+                
+                this.elements.player1Target.style.left = Math.random() * maxX + 'px';
+                this.elements.player1Target.style.top = (Math.random() * (maxY - minY) + minY) + 'px';
+            }
+
+            positionPlayer2Target() {
+                const gameArea = document.getElementById('player2GameArea');
+                const rect = gameArea.getBoundingClientRect();
+                const maxX = rect.width - 150;
+                const maxY = rect.height - 150;
+                const minY = 80;
+                
+                const target = document.getElementById('player2Target');
+                target.style.left = Math.random() * maxX + 'px';
+                target.style.top = (Math.random() * (maxY - minY) + minY) + 'px';
+            }
+
+            updatePlayer2Score(score) {
+                this.player2Score = score;
+                this.elements.player2ScoreValue.textContent = score;
+            }
+
+            createClickEffect(target) {
+                const rect = target.getBoundingClientRect();
+                const x = rect.left + rect.width / 2;
+                const y = rect.top + rect.height / 2;
+                
+                // Create explosion effect
+                const explosion = document.createElement('div');
+                explosion.style.position = 'fixed';
+                explosion.style.left = (x - 50) + 'px';
+                explosion.style.top = (y - 50) + 'px';
+                explosion.style.width = '100px';
+                explosion.style.height = '100px';
+                explosion.style.borderRadius = '50%';
+                explosion.style.background = 'radial-gradient(circle, rgba(255,107,107,0.8) 0%, rgba(255,142,83,0.6) 30%, transparent 70%)';
+                explosion.style.animation = 'explode 0.6s ease-out forwards';
+                explosion.style.pointerEvents = 'none';
+                explosion.style.zIndex = '999';
+                
+                document.body.appendChild(explosion);
+                setTimeout(() => explosion.remove(), 600);
+            }
+
+            endGame() {
+                this.gameActive = false;
+                if (this.gameTimer) {
+                    clearInterval(this.gameTimer);
+                }
+                
+                this.player2Bot.stop();
+                
+                // Hide game elements
+                this.elements.player1Target.classList.add('hidden');
+                document.getElementById('player2Target').classList.add('hidden');
+                
+                // Determine winner and show results
+                this.showResults();
+            }
+
+            showResults() {
+                const resultScreen = document.getElementById('matchResultScreen');
+                const resultTitle = document.getElementById('resultTitle');
+                const resultStats = document.getElementById('resultStats');
+                const pointsChangeEl = document.getElementById('pointsChange');
+
+                let outcome = '';
+                let pointsChange = 0;
+
+                if (this.player1Score > this.player2Score) {
+                    outcome = 'win';
+                    pointsChange = +25;
+                    resultTitle.textContent = '🏆 VICTORY! 🏆';
+                    resultTitle.className = 'result-title win';
+                    pointsChangeEl.className = 'points-change positive';
+                    pointsChangeEl.textContent = `+${pointsChange} Points!`;
+                } else if (this.player1Score < this.player2Score) {
+                    outcome = 'lose';
+                    pointsChange = -15;
+                    resultTitle.textContent = '💥 DEFEAT 💥';
+                    resultTitle.className = 'result-title lose';
+                    pointsChangeEl.className = 'points-change negative';
+                    pointsChangeEl.textContent = `${pointsChange} Points`;
+                } else {
+                    outcome = 'draw';
+                    pointsChange = 0;
+                    resultTitle.textContent = '🤝 DRAW 🤝';
+                    resultTitle.className = 'result-title draw';
+                    pointsChangeEl.className = 'points-change';
+                    pointsChangeEl.textContent = `0 Points`;
+                }
+
+                resultStats.innerHTML = `
+                    <div class="stat-item">
+                        <span>You:</span>
+                        <span class="stat-value">${this.player1Score}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>Opponent:</span>
+                        <span class="stat-value">${this.player2Score}</span>
+                    </div>
+                `;
+
+                this.gameState.updatePoints(pointsChange);
+                resultScreen.classList.remove('hidden');
+            }
+
+            playClickSound() {
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+                    oscillator.frequency.exponentialRampToValueAtTime(300, audioContext.currentTime + 0.1);
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.1);
+                } catch (e) {}
+            }
+
+            playCountdownSound(step) {
+                // You can link real sound files or use oscillator tones here
+                this.playClickSound();
+            }
+        }
+
+        class OpponentBot {
+            constructor() {
+                this.interval = null;
+                this.score = 0;
+            }
+
+            start(game) {
+                this.interval = setInterval(() => {
+                    if (!game.gameActive) return;
+                    this.score++;
+                    game.updatePlayer2Score(this.score);
+                    game.positionPlayer2Target();
+                }, 500 + Math.random() * 300); // simulate realistic clicking
+            }
+
+            stop() {
+                if (this.interval) clearInterval(this.interval);
+            }
+        }
+
+        const gameState = new GameState();
+
+        // Event listeners
+        document.getElementById('multiPlayerBtn').addEventListener('click', () => {
+            gameState.isMultiplayer = true;
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('multiplayerScreen').classList.remove('hidden');
+            gameState.multiplayerGame = new MultiplayerGame(gameState);
+            gameState.multiplayerGame.startMatchmaking();
+        });
+
+        document.getElementById('backToMenuBtn').addEventListener('click', () => {
+            document.getElementById('matchResultScreen').classList.add('hidden');
+            document.getElementById('multiplayerScreen').classList.add('hidden');
+            document.getElementById('mainMenu').classList.remove('hidden');
+        });
+
+        document.getElementById('playAgainBtn').addEventListener('click', () => {
+            document.getElementById('matchResultScreen').classList.add('hidden');
+            gameState.multiplayerGame = new MultiplayerGame(gameState);
+            gameState.multiplayerGame.startMatchmaking();
+        });
+
+        document.getElementById('saveNameBtn').addEventListener('click', () => {
+            const input = document.getElementById('playerNameInput');
+            gameState.playerName = input.value.trim() || 'Player';
+            gameState.savePlayerData();
+            alert('Name saved!');
+        });
+
+        document.getElementById('settingsBtn').addEventListener('click', () => {
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('settingsScreen').classList.remove('hidden');
+            document.getElementById('playerNameInput').value = gameState.playerName;
+        });
+
+        document.getElementById('backFromSettingsBtn').addEventListener('click', () => {
+            document.getElementById('settingsScreen').classList.add('hidden');
+            document.getElementById('mainMenu').classList.remove('hidden');
+        });
+
+        document.getElementById('singlePlayerBtn').addEventListener('click', () => {
+            alert('Single Player not available in this prototype.');
+        });
+
+        document.getElementById('globalLeaderboardBtn').addEventListener('click', () => {
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('globalLeaderboardScreen').classList.remove('hidden');
+            // You can populate globalLeaderboardList here via Firebase or dummy data
+        });
+
+        document.getElementById('backFromLeaderboardBtn').addEventListener('click', () => {
+            document.getElementById('globalLeaderboardScreen').classList.add('hidden');
+            document.getElementById('mainMenu').classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>
