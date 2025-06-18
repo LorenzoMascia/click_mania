@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>🚀 CLICK MANIA EXTREME 🚀</title>
     <link rel="stylesheet" href="styles.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
     <!-- Main Menu -->
@@ -62,18 +63,19 @@
                     </select>
                 </div>
             </div>
-            <button class="menu-btn">← BACK TO MENU</button>
+            <button class="menu-btn back-btn">← BACK TO MENU</button>
         </div>
     </div>
 
     <!-- Global Leaderboard -->
     <div id="globalLeaderboardScreen" class="menu-screen hidden">
+        <div class="stars" id="leaderboardStars"></div>
         <div class="menu-content">
             <h2 class="menu-title">🌍 GLOBAL RANKING</h2>
             <div class="global-leaderboard" id="globalLeaderboardList">
                 <!-- Leaderboard will be populated by JavaScript -->
             </div>
-            <button class="menu-btn" id="backFromLeaderboardBtn">← BACK TO MENU</button>
+            <button class="menu-btn back-btn">← BACK TO MENU</button>
         </div>
     </div>
 
@@ -100,7 +102,7 @@
                     <div class="instruction-text"><strong>LEVELS</strong><br>Complete 10 clicks per level. Higher levels = smaller targets!</div>
                 </div>
             </div>
-            <button class="menu-btn" id="backFromInstructionsBtn">← BACK TO MENU</button>
+            <button class="menu-btn back-btn">← BACK TO MENU</button>
         </div>
     </div>
 
@@ -124,9 +126,9 @@
         <div class="pause-content">
             <h2>⏸️ GAME PAUSED</h2>
             <div class="pause-buttons">
-                <button class="menu-btn primary">▶️ RESUME</button>
-                <button class="menu-btn">🔄 RESTART</button>
-                <button class="menu-btn">🏠 MAIN MENU</button>
+                <button class="menu-btn primary resume-btn">▶️ RESUME</button>
+                <button class="menu-btn restart-btn">🔄 RESTART</button>
+                <button class="menu-btn back-btn">🏠 MAIN MENU</button>
             </div>
         </div>
     </div>
@@ -138,11 +140,80 @@
             <div class="final-stats" id="finalStats"></div>
             <div class="name-input" id="nameInput" style="display: none;">
                 <input type="text" id="playerName" placeholder="Enter your name" maxlength="10" />
-                <button>💾 SAVE SCORE</button>
+                <button id="saveScoreBtn">💾 SAVE SCORE</button>
             </div>
             <div class="game-over-buttons">
-                <button class="menu-btn primary">🚀 PLAY AGAIN</button>
-                <button class="menu-btn">🏠 MAIN MENU</button>
+                <button class="menu-btn primary play-again-btn">🚀 PLAY AGAIN</button>
+                <button class="menu-btn back-btn">🏠 MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multiplayer Screens -->
+    <div id="multiplayerScreen" class="menu-screen hidden">
+        <div class="stars"></div>
+        <div class="menu-content">
+            <!-- Matchmaking Screen -->
+            <div id="matchmakingScreen">
+                <h2 class="menu-title">⚔️ MULTIPLAYER</h2>
+                <div class="player-info">
+                    <div class="player-card">
+                        <div class="player-name">YOU</div>
+                        <div class="player-points">Points: <span id="playerPoints">1000</span></div>
+                        <div class="player-status">Waiting for opponent...</div>
+                    </div>
+                    <div class="vs-circle">VS</div>
+                    <div class="player-card">
+                        <div class="player-name" id="player2Name">...</div>
+                        <div class="player-points">Points: ???</div>
+                        <div class="player-status" id="player2Loading">Connecting...</div>
+                    </div>
+                </div>
+                <button class="menu-btn" id="cancelMatchmakingBtn">✖ CANCEL</button>
+            </div>
+
+            <!-- Game Screen -->
+            <div id="multiplayerGameScreen" class="hidden">
+                <div class="game-ui">
+                    <div class="timer-display">⏱️ <span id="multiplayerTimer">30</span>s</div>
+                </div>
+                
+                <div class="game-areas-container">
+                    <div class="game-area" id="player1GameArea">
+                        <div class="player-ui" id="player1UI">
+                            <div class="player-score">YOU: <span id="player1ScoreValue">0</span></div>
+                        </div>
+                        <div class="player-waiting" id="player1Waiting">Get Ready!</div>
+                        <button class="target-button" id="player1Target"></button>
+                    </div>
+                    
+                    <div class="game-area" id="player2GameArea">
+                        <div class="player-ui" id="player2UI">
+                            <div class="player-score"><span id="player2NameDisplay">OPPONENT</span>: <span id="player2ScoreValue">0</span></div>
+                        </div>
+                        <button class="target-button" id="player2Target"></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Countdown Screen -->
+            <div id="countdownScreen" class="overlay-menu hidden">
+                <div class="countdown-content">
+                    <div id="countdownNumber">3</div>
+                </div>
+            </div>
+
+            <!-- Result Screen -->
+            <div id="matchResultScreen" class="overlay-menu hidden">
+                <div class="result-content">
+                    <h2 id="resultTitle" class="result-title">🏆 VICTORY! 🏆</h2>
+                    <div class="result-stats" id="resultStats"></div>
+                    <div id="pointsChange" class="points-change positive">+25 Points!</div>
+                    <div class="result-buttons">
+                        <button class="menu-btn primary" id="playAgainBtn">🔄 PLAY AGAIN</button>
+                        <button class="menu-btn" id="backToMenuBtn">🏠 MAIN MENU</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
