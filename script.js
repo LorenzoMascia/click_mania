@@ -559,7 +559,7 @@ class GameManager {
     }
 
     static updateLeaderboard() {
-        const leaderboardList = document.getElementById('leaderboardList');
+        const leaderboardList = document.getElementById('globalLeaderboardList');
         const scores = JSON.parse(localStorage.getItem('clickManiaScores') || '[]');
         if (scores.length === 0) {
             leaderboardList.innerHTML = '<div style="text-align:center;color:#666;padding:40px;">No scores yet!<br>Play a game to set a record!</div>';
@@ -706,3 +706,354 @@ document.addEventListener('visibilitychange', function() {
         GameManager.pauseGame();
     }
 });
+
+// Game state management
+        class GameState {
+            constructor() {
+                this.playerName = localStorage.getItem('clickManiaPlayerName') || 'Player';
+                this.playerPoints = parseInt(localStorage.getItem('clickManiaPlayerPoints')) || 1000;
+                this.isMultiplayer = false;
+                this.currentScreen = 'mainMenu';
+                this.multiplayerGame = null;
+            }
+
+            savePlayerData() {
+                localStorage.setItem('clickManiaPlayerName', this.playerName);
+                localStorage.setItem('clickManiaPlayerPoints', this.playerPoints.toString());
+            }
+
+            updatePoints(change) {
+                this.playerPoints = Math.max(0, this.playerPoints + change);
+                this.savePlayerData();
+            }
+        }
+
+        // Multiplayer game simulation
+        class MultiplayerGame {
+            constructor(gameState) {
+                this.gameState = gameState;
+                this.player1Score = 0;
+                this.player2Score = 0;
+                this.gameTime = 30;
+                this.gameActive = false;
+                this.gameTimer = null;
+                this.player2Bot = new OpponentBot();
+                
+                this.elements = {
+                    player1Target: document.getElementById('player1Target'),
+                    player1ScoreValue: document.getElementById('player1ScoreValue'),
+                    player2ScoreValue: document.getElementById('player2ScoreValue'),
+                    gameTimer: document.getElementById('gameTimer')
+                };
+
+                this.bindEvents();
+            }
+
+            bindEvents() {
+                this.elements.player1Target.addEventListener('click', () => {
+                    if (this.gameActive) {
+                        this.handlePlayer1Click();
+                    }
+                });
+            }
+
+            async startMatchmaking() {
+                // Simulate finding opponent
+                await this.simulateMatchmaking();
+                this.startCountdown();
+            }
+
+            async simulateMatchmaking() {
+                return new Promise((resolve) => {
+                    // Simulate different connection times
+                    const connectionTime = 2000 + Math.random() * 3000;
+                    
+                    setTimeout(() => {
+                        // Hide loading, show opponent found
+                        document.getElementById('player2Loading').classList.add('hidden');
+                        document.getElementById('player2Name').textContent = this.generateOpponentName();
+                        resolve();
+                    }, connectionTime);
+                });
+            }
+
+            generateOpponentName() {
+                const names = ['ProClicker', 'SpeedDemon', 'ClickMaster', 'Lightning', 'Tornado', 'Blaze', 'Storm', 'Viper', 'Phoenix', 'Cyber'];
+                const numbers = Math.floor(Math.random() * 9999);
+                return names[Math.floor(Math.random() * names.length)] + numbers;
+            }
+
+            startCountdown() {
+                const countdownScreen = document.getElementById('countdownScreen');
+                const countdownNumber = document.getElementById('countdownNumber');
+                
+                countdownScreen.classList.remove('hidden');
+                
+                let count = 3;
+                const countdownInterval = setInterval(() => {
+                    if (count > 0) {
+                        countdownNumber.textContent = count;
+                        countdownNumber.className = 'countdown-number';
+                        this.playCountdownSound(count);
+                        count--;
+                    } else {
+                        countdownNumber.textContent = 'GO!';
+                        countdownNumber.className = 'countdown-number go';
+                        this.playCountdownSound(0);
+                        
+                        setTimeout(() => {
+                            countdownScreen.classList.add('hidden');
+                            this.startGame();
+                        }, 1000);
+                        
+                        clearInterval(countdownInterval);
+                    }
+                }, 1000);
+            }
+
+            startGame() {
+                this.gameActive = true;
+                
+                // Show game UI
+                document.getElementById('player1UI').classList.remove('hidden');
+                document.getElementById('player2UI').classList.remove('hidden');
+                document.getElementById('player1Waiting').classList.add('hidden');
+                
+                // Show targets
+                this.elements.player1Target.classList.remove('hidden');
+                document.getElementById('player2Target').classList.remove('hidden');
+                
+                // Position targets
+                this.positionPlayer1Target();
+                this.positionPlayer2Target();
+                
+                // Start opponent bot
+                this.player2Bot.start(this);
+                
+                // Start game timer
+                this.startGameTimer();
+            }
+
+            startGameTimer() {
+                this.gameTimer = setInterval(() => {
+                    this.gameTime--;
+                    this.elements.gameTimer.textContent = this.gameTime;
+                    
+                    if (this.gameTime <= 0) {
+                        this.endGame();
+                    }
+                }, 1000);
+            }
+
+            handlePlayer1Click() {
+                this.player1Score++;
+                this.elements.player1ScoreValue.textContent = this.player1Score;
+                this.positionPlayer1Target();
+                this.createClickEffect(this.elements.player1Target);
+                this.playClickSound();
+            }
+
+            positionPlayer1Target() {
+                const gameArea = document.getElementById('player1GameArea');
+                const rect = gameArea.getBoundingClientRect();
+                const maxX = rect.width - 150;
+                const maxY = rect.height - 150;
+                const minY = 80;
+                
+                this.elements.player1Target.style.left = Math.random() * maxX + 'px';
+                this.elements.player1Target.style.top = (Math.random() * (maxY - minY) + minY) + 'px';
+            }
+
+            positionPlayer2Target() {
+                const gameArea = document.getElementById('player2GameArea');
+                const rect = gameArea.getBoundingClientRect();
+                const maxX = rect.width - 150;
+                const maxY = rect.height - 150;
+                const minY = 80;
+                
+                const target = document.getElementById('player2Target');
+                target.style.left = Math.random() * maxX + 'px';
+                target.style.top = (Math.random() * (maxY - minY) + minY) + 'px';
+            }
+
+            updatePlayer2Score(score) {
+                this.player2Score = score;
+                this.elements.player2ScoreValue.textContent = score;
+            }
+
+            createClickEffect(target) {
+                const rect = target.getBoundingClientRect();
+                const x = rect.left + rect.width / 2;
+                const y = rect.top + rect.height / 2;
+                
+                // Create explosion effect
+                const explosion = document.createElement('div');
+                explosion.style.position = 'fixed';
+                explosion.style.left = (x - 50) + 'px';
+                explosion.style.top = (y - 50) + 'px';
+                explosion.style.width = '100px';
+                explosion.style.height = '100px';
+                explosion.style.borderRadius = '50%';
+                explosion.style.background = 'radial-gradient(circle, rgba(255,107,107,0.8) 0%, rgba(255,142,83,0.6) 30%, transparent 70%)';
+                explosion.style.animation = 'explode 0.6s ease-out forwards';
+                explosion.style.pointerEvents = 'none';
+                explosion.style.zIndex = '999';
+                
+                document.body.appendChild(explosion);
+                setTimeout(() => explosion.remove(), 600);
+            }
+
+            endGame() {
+                this.gameActive = false;
+                if (this.gameTimer) {
+                    clearInterval(this.gameTimer);
+                }
+                
+                this.player2Bot.stop();
+                
+                // Hide game elements
+                this.elements.player1Target.classList.add('hidden');
+                document.getElementById('player2Target').classList.add('hidden');
+                
+                // Determine winner and show results
+                this.showResults();
+            }
+
+            showResults() {
+                const resultScreen = document.getElementById('matchResultScreen');
+                const resultTitle = document.getElementById('resultTitle');
+                const resultStats = document.getElementById('resultStats');
+                const pointsChangeEl = document.getElementById('pointsChange');
+
+                let outcome = '';
+                let pointsChange = 0;
+
+                if (this.player1Score > this.player2Score) {
+                    outcome = 'win';
+                    pointsChange = +25;
+                    resultTitle.textContent = '🏆 VICTORY! 🏆';
+                    resultTitle.className = 'result-title win';
+                    pointsChangeEl.className = 'points-change positive';
+                    pointsChangeEl.textContent = `+${pointsChange} Points!`;
+                } else if (this.player1Score < this.player2Score) {
+                    outcome = 'lose';
+                    pointsChange = -15;
+                    resultTitle.textContent = '💥 DEFEAT 💥';
+                    resultTitle.className = 'result-title lose';
+                    pointsChangeEl.className = 'points-change negative';
+                    pointsChangeEl.textContent = `${pointsChange} Points`;
+                } else {
+                    outcome = 'draw';
+                    pointsChange = 0;
+                    resultTitle.textContent = '🤝 DRAW 🤝';
+                    resultTitle.className = 'result-title draw';
+                    pointsChangeEl.className = 'points-change';
+                    pointsChangeEl.textContent = `0 Points`;
+                }
+
+                resultStats.innerHTML = `
+                    <div class="stat-item">
+                        <span>You:</span>
+                        <span class="stat-value">${this.player1Score}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>Opponent:</span>
+                        <span class="stat-value">${this.player2Score}</span>
+                    </div>
+                `;
+
+                this.gameState.updatePoints(pointsChange);
+                resultScreen.classList.remove('hidden');
+            }
+
+            playClickSound() {
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+                    oscillator.frequency.exponentialRampToValueAtTime(300, audioContext.currentTime + 0.1);
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.1);
+                } catch (e) {}
+            }
+
+            playCountdownSound(step) {
+                // You can link real sound files or use oscillator tones here
+                this.playClickSound();
+            }
+        }
+
+        class OpponentBot {
+            constructor() {
+                this.interval = null;
+                this.score = 0;
+            }
+
+            start(game) {
+                this.interval = setInterval(() => {
+                    if (!game.gameActive) return;
+                    this.score++;
+                    game.updatePlayer2Score(this.score);
+                    game.positionPlayer2Target();
+                }, 500 + Math.random() * 300); // simulate realistic clicking
+            }
+
+            stop() {
+                if (this.interval) clearInterval(this.interval);
+            }
+        }
+
+        const gameState = new GameState();
+
+        // Event listeners
+        document.getElementById('multiPlayerBtn').addEventListener('click', () => {
+            gameState.isMultiplayer = true;
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('multiplayerScreen').classList.remove('hidden');
+            gameState.multiplayerGame = new MultiplayerGame(gameState);
+            gameState.multiplayerGame.startMatchmaking();
+        });
+
+        document.getElementById('backToMenuBtn').addEventListener('click', () => {
+            document.getElementById('matchResultScreen').classList.add('hidden');
+            document.getElementById('multiplayerScreen').classList.add('hidden');
+            document.getElementById('mainMenu').classList.remove('hidden');
+        });
+
+        document.getElementById('playAgainBtn').addEventListener('click', () => {
+            document.getElementById('matchResultScreen').classList.add('hidden');
+            gameState.multiplayerGame = new MultiplayerGame(gameState);
+            gameState.multiplayerGame.startMatchmaking();
+        });
+
+        document.getElementById('saveNameBtn').addEventListener('click', () => {
+            const input = document.getElementById('playerNameInput');
+            gameState.playerName = input.value.trim() || 'Player';
+            gameState.savePlayerData();
+            alert('Name saved!');
+        });
+
+        document.getElementById('globalLeaderboardBtn').addEventListener('click', () => {
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('globalLeaderboardScreen').classList.remove('hidden');
+            // You can populate globalLeaderboardList here via Firebase or dummy data
+        });
+
+        document.getElementById('backFromLeaderboardBtn').addEventListener('click', () => {
+            document.getElementById('globalLeaderboardScreen').classList.add('hidden');
+            document.getElementById('mainMenu').classList.remove('hidden');
+        });
+
+        document.getElementById('instructionsBtn').addEventListener('click', () => {
+            GameManager.showInstructions();
+        });
+
+        document.getElementById("backFromInstructionsBtn").addEventListener("click", () => {
+            document.getElementById("instructions").classList.add("hidden");
+            document.getElementById("mainMenu").classList.remove("hidden");
+        });

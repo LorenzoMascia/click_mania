@@ -14,11 +14,12 @@
             <h1 class="game-title">🚀 CLICK MANIA<br>EXTREME 🚀</h1>
             <div class="menu-buttons">
                 <button class="menu-btn primary">🎮 START GAME</button>
+                <button class="menu-btn multiplayer" id="multiPlayerBtn">⚔️ MULTIPLAYER</button>
                 <button class="menu-btn">⚙️ SETTINGS</button>
-                <button class="menu-btn">🏆 LEADERBOARD</button>
-                <button class="menu-btn">📖 HOW TO PLAY</button>
+                <button class="menu-btn" id="globalLeaderboardBtn">🌍 GLOBAL RANKING</button>
+                <button id="instructionsBtn" class="instructions-toggle">❔</button>
             </div>
-            <div class="version-info">v2.0 - Enhanced Edition</div>
+            <div class="version-info">v0.5 - Multiplayer Edition</div>
         </div>
     </div>
 
@@ -28,6 +29,12 @@
         <div class="menu-content">
             <h2 class="menu-title">⚙️ SETTINGS</h2>
             <div class="settings-grid">
+                <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 15px; margin-bottom: 30px;">
+                    <div style="color: #fff; font-size: 1.2rem; margin-bottom: 15px;">Enter Your Name:</div>
+                    <input type="text" id="playerNameInput" placeholder="Your Name" maxlength="12" 
+                        style="background: rgba(0,0,0,0.5); border: 2px solid #00ffff; border-radius: 10px; padding: 10px 15px; color: white; font-family: 'Orbitron', monospace; font-size: 1rem; text-align: center; width: 100%; margin-bottom: 15px;">
+                    <button class="menu-btn primary" id="saveNameBtn">💾 SAVE NAME</button>
+                </div>
                 <div class="setting-item">
                     <label>🎵 Sound Effects</label>
                     <button class="toggle-btn" id="soundToggle">ON</button>
@@ -59,14 +66,14 @@
         </div>
     </div>
 
-    <!-- Leaderboard -->
-    <div id="leaderboard" class="menu-screen hidden">
-        <div class="stars" id="leaderboardStars"></div>
+    <!-- Global Leaderboard -->
+    <div id="globalLeaderboardScreen" class="menu-screen hidden">
         <div class="menu-content">
-            <h2 class="menu-title">🏆 LEADERBOARD</h2>
-            <div class="leaderboard-list" id="leaderboardList"></div>
-            <button class="menu-btn secondary">🗑️ CLEAR SCORES</button>
-            <button class="menu-btn">← BACK TO MENU</button>
+            <h2 class="menu-title">🌍 GLOBAL RANKING</h2>
+            <div class="global-leaderboard" id="globalLeaderboardList">
+                <!-- Leaderboard will be populated by JavaScript -->
+            </div>
+            <button class="menu-btn" id="backFromLeaderboardBtn">← BACK TO MENU</button>
         </div>
     </div>
 
@@ -93,7 +100,7 @@
                     <div class="instruction-text"><strong>LEVELS</strong><br>Complete 10 clicks per level. Higher levels = smaller targets!</div>
                 </div>
             </div>
-            <button class="menu-btn">← BACK TO MENU</button>
+            <button class="menu-btn" id="backFromInstructionsBtn">← BACK TO MENU</button>
         </div>
     </div>
 
