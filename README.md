@@ -2,6 +2,8 @@
 
 Un gioco arcade frenetico dove devi cliccare il bersaglio mobile il più velocemente possibile prima che scada il tempo!
 
+<img width="1346" height="761" alt="image" src="https://github.com/user-attachments/assets/9fafe221-8abe-4616-8c45-e1a3ecc6fa99" />
+
 ## 🎮 Gioca Ora
 
 **[Gioca Online](https://lorenzomascia.github.io/click_mania/)**
