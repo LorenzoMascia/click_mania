@@ -2,6 +2,10 @@
 
 A browser-based arcade game about speed, precision and combos. No framework and no build step: open the page and play.
 
+<p align='center'>
+  <img src='./assets/click-mania-home.png' alt='Click Mania Neon Rush home screen' width='1200'>
+</p>
+
 ## Play
 
 [Open the live version](https://lorenzomascia.github.io/click_mania/)
