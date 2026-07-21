@@ -1,1006 +1,736 @@
-// Settings Manager
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+const MODES = {
+  classic: { label: 'Classic', time: 60, endless: false },
+  sprint: { label: 'Sprint', time: 30, endless: false },
+  marathon: { label: 'Marathon', time: 120, endless: false },
+  endless: { label: 'Endless', time: 60, endless: true }
+};
+
+const DIFFICULTY = {
+  easy: { shrink: .025, powerup: .2 },
+  normal: { shrink: .045, powerup: .15 },
+  hard: { shrink: .065, powerup: .1 },
+  extreme: { shrink: .085, powerup: .07 }
+};
+
 class Settings {
-    constructor() {
-        this.soundEnabled = localStorage.getItem('soundEnabled') !== 'false';
-        this.vibrationEnabled = localStorage.getItem('vibrationEnabled') !== 'false';
-        this.difficulty = localStorage.getItem('difficulty') || 'normal';
-        this.gameMode = localStorage.getItem('gameMode') || 'classic';
-        this.playerName = localStorage.getItem('clickManiaPlayerName') || 'Player';
+  constructor() {
+    this.sound = localStorage.getItem('soundEnabled') !== 'false';
+    this.vibration = localStorage.getItem('vibrationEnabled') !== 'false';
+    this.difficulty = localStorage.getItem('difficulty') || 'normal';
+    this.mode = localStorage.getItem('gameMode') || 'classic';
+    this.playerName = localStorage.getItem('clickManiaPlayerName') || 'Player';
+  }
+
+  set(key, value) {
+    this[key] = value;
+    const storageKey = {
+      sound: 'soundEnabled',
+      vibration: 'vibrationEnabled',
+      mode: 'gameMode',
+      playerName: 'clickManiaPlayerName'
+    }[key] || key;
+    localStorage.setItem(storageKey, value);
+    this.sync();
+  }
+
+  sync() {
+    const sound = $('#soundToggle');
+    const vibration = $('#vibrationToggle');
+    if (sound) {
+      sound.textContent = this.sound ? 'ON' : 'OFF';
+      sound.classList.toggle('off', !this.sound);
+      sound.setAttribute('aria-checked', String(this.sound));
     }
-
-    toggleSound() {
-        this.soundEnabled = !this.soundEnabled;
-        localStorage.setItem('soundEnabled', this.soundEnabled);
-        this.updateUI();
+    if (vibration) {
+      vibration.textContent = this.vibration ? 'ON' : 'OFF';
+      vibration.classList.toggle('off', !this.vibration);
+      vibration.setAttribute('aria-checked', String(this.vibration));
     }
-
-    toggleVibration() {
-        this.vibrationEnabled = !this.vibrationEnabled;
-        localStorage.setItem('vibrationEnabled', this.vibrationEnabled);
-        this.updateUI();
-    }
-
-    changeDifficulty(difficulty) {
-        this.difficulty = difficulty;
-        localStorage.setItem('difficulty', difficulty);
-    }
-
-    changeGameMode(gameMode) {
-        this.gameMode = gameMode;
-        localStorage.setItem('gameMode', gameMode);
-    }
-
-    savePlayerName(name) {
-        this.playerName = name.trim() || 'Player';
-        localStorage.setItem('clickManiaPlayerName', this.playerName);
-    }
-
-    updateUI() {
-        const soundToggle = document.getElementById('soundToggle');
-        const vibrationToggle = document.getElementById('vibrationToggle');
-        const difficultySelect = document.getElementById('difficultySelect');
-        const gameModeSelect = document.getElementById('gameModeSelect');
-        const playerNameInput = document.getElementById('playerNameInput');
-
-        if (soundToggle) {
-            soundToggle.textContent = this.soundEnabled ? 'ON' : 'OFF';
-            soundToggle.className = this.soundEnabled ? 'toggle-btn' : 'toggle-btn off';
-        }
-
-        if (vibrationToggle) {
-            vibrationToggle.textContent = this.vibrationEnabled ? 'ON' : 'OFF';
-            vibrationToggle.className = this.vibrationEnabled ? 'toggle-btn' : 'toggle-btn off';
-        }
-
-        if (difficultySelect) difficultySelect.value = this.difficulty;
-        if (gameModeSelect) gameModeSelect.value = this.gameMode;
-        if (playerNameInput) playerNameInput.value = this.playerName;
-    }
-
-    getDifficultyModifier() {
-        const modifiers = {
-            easy: { sizeReduction: 0.02, timeBonus: 1.5, spawnRate: 0.2 },
-            normal: { sizeReduction: 0.05, timeBonus: 1, spawnRate: 0.15 },
-            hard: { sizeReduction: 0.08, timeBonus: 0.8, spawnRate: 0.1 },
-            extreme: { sizeReduction: 0.12, timeBonus: 0.6, spawnRate: 0.05 }
-        };
-        return modifiers[this.difficulty];
-    }
-
-    getGameModeSettings() {
-        const modes = {
-            classic: { initialTime: 60, endless: false },
-            sprint: { initialTime: 30, endless: false },
-            marathon: { initialTime: 120, endless: false },
-            endless: { initialTime: 60, endless: true }
-        };
-        return modes[this.gameMode];
-    }
+    if ($('#difficultySelect')) $('#difficultySelect').value = this.difficulty;
+    if ($('#gameModeSelect')) $('#gameModeSelect').value = this.mode;
+    if ($('#playerNameInput')) $('#playerNameInput').value = this.playerName;
+  }
 }
 
-// Game Class
+class SoundEngine {
+  constructor(settings) {
+    this.settings = settings;
+    this.context = null;
+  }
+
+  tone(frequency = 700, duration = .08, endFrequency = 260) {
+    if (!this.settings.sound) return;
+    try {
+      if (!this.context) {
+        this.context = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      const oscillator = this.context.createOscillator();
+      const gain = this.context.createGain();
+      oscillator.connect(gain);
+      gain.connect(this.context.destination);
+      oscillator.frequency.setValueAtTime(frequency, this.context.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(endFrequency, this.context.currentTime + duration);
+      gain.gain.setValueAtTime(.16, this.context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, this.context.currentTime + duration);
+      oscillator.start();
+      oscillator.stop(this.context.currentTime + duration);
+    } catch {}
+  }
+}
+
 class ClickManiaGame {
-    constructor() {
-        this.score = 0;
-        this.level = 1;
-        this.gameActive = true;
-        this.paused = false;
-        this.combo = 0;
-        this.bestCombo = 0;
-        this.multiplier = 1;
-        this.clicksInLevel = 0;
-        this.targetSize = 1;
-        this.totalClicks = 0;
-        this.missedClicks = 0;
-        this.settings = GameManager.settings;
-        const modeSettings = this.settings.getGameModeSettings();
-        this.timeLeft = modeSettings.initialTime;
-        this.endlessMode = modeSettings.endless;
+  constructor(manager) {
+    this.manager = manager;
+    this.settings = manager.settings;
+    this.mode = MODES[this.settings.mode];
+    this.score = 0;
+    this.level = 1;
+    this.combo = 0;
+    this.bestCombo = 0;
+    this.hits = 0;
+    this.misses = 0;
+    this.hitsInLevel = 0;
+    this.targetScale = 1;
+    this.timeLeft = this.mode.time;
+    this.active = true;
+    this.paused = false;
+    this.timer = null;
+    this.target = $('#targetButton');
+    this.onTarget = event => {
+      event.stopPropagation();
+      if (this.active && !this.paused) this.hit(event);
+    };
+    this.onArena = event => {
+      if (this.active && !this.paused && event.target === $('#gameScreen')) this.miss();
+    };
+    this.onPowerup = event => {
+      const powerup = event.target.closest('.powerup');
+      if (powerup && this.active && !this.paused) {
+        event.stopPropagation();
+        this.collectPowerup(powerup);
+      }
+    };
+    this.start();
+  }
 
-        this.elements = {
-            score: document.getElementById('score'),
-            level: document.getElementById('level'),
-            timer: document.getElementById('timer'),
-            targetButton: document.getElementById('targetButton'),
-            multiplier: document.getElementById('multiplier'),
-            multiplierValue: document.getElementById('multiplierValue')
-        };
+  start() {
+    $('#hudMode').textContent = `${this.mode.label.toUpperCase()} RUN`;
+    $('#timerSuffix').textContent = this.mode.endless ? '' : 's';
+    this.target.hidden = false;
+    this.target.addEventListener('pointerdown', this.onTarget);
+    $('#gameScreen').addEventListener('pointerdown', this.onArena);
+    document.addEventListener('pointerdown', this.onPowerup);
+    this.moveTarget();
+    this.render();
+    this.timer = window.setInterval(() => this.tick(), 1000);
+  }
 
-        this.init();
+  hit(event) {
+    this.hits += 1;
+    this.hitsInLevel += 1;
+    this.combo += 1;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.score += this.multiplier;
+
+    const rect = this.target.getBoundingClientRect();
+    this.effects(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    this.manager.sound.tone(760 + Math.min(this.combo, 10) * 24);
+    this.vibrate(35);
+
+    if (this.combo % 5 === 0) {
+      this.showMessage(`x${this.multiplier} COMBO`);
+      this.manager.sound.tone(1100, .12, 500);
     }
+    if (this.hitsInLevel >= 10) this.levelUp();
+    if (Math.random() < DIFFICULTY[this.settings.difficulty].powerup) this.spawnPowerup();
 
-    init() {
-        this.elements.targetButton.style.display = 'block';
-        this.positionTarget();
-        this.startTimer();
-        this.bindEvents();
-        this.updateDisplay();
+    this.moveTarget();
+    this.render();
+  }
+
+  get multiplier() {
+    return Math.min(10, 1 + Math.floor(this.combo / 5));
+  }
+
+  miss() {
+    this.misses += 1;
+    this.combo = 0;
+    this.render();
+  }
+
+  levelUp() {
+    this.level += 1;
+    this.hitsInLevel = 0;
+    this.targetScale = Math.max(.48, this.targetScale - DIFFICULTY[this.settings.difficulty].shrink);
+    if (!this.mode.endless) this.timeLeft += Math.max(2, 7 - this.level);
+    this.showMessage(`LEVEL ${this.level}`);
+    this.manager.sound.tone(1250, .18, 620);
+    this.vibrate([50, 45, 80]);
+  }
+
+  tick() {
+    if (!this.active || this.paused || this.mode.endless) return;
+    this.timeLeft -= 1;
+    this.render();
+    if (this.timeLeft <= 0) this.finish();
+  }
+
+  render() {
+    $('#score').textContent = String(this.score);
+    $('#level').textContent = String(this.level);
+    $('#timer').textContent = this.mode.endless ? '∞' : String(Math.max(0, this.timeLeft));
+    const step = this.combo % 5;
+    $('#comboLabel').textContent = `COMBO ${step}/5`;
+    $('#comboProgress').style.width = `${step * 20}%`;
+    $('#multiplierValue').textContent = String(this.multiplier);
+    $('#multiplier').classList.toggle('active', this.multiplier > 1);
+    $('.timer-display').classList.toggle('danger', !this.mode.endless && this.timeLeft <= 10);
+  }
+
+  moveTarget() {
+    const size = 112 * this.targetScale;
+    const margin = 14;
+    const hudHeight = window.innerWidth < 600 ? 105 : 125;
+    const footerSpace = 78;
+    const maxX = Math.max(margin, window.innerWidth - size - margin);
+    const maxY = Math.max(hudHeight, window.innerHeight - size - footerSpace);
+    this.target.style.width = `${size}px`;
+    this.target.style.height = `${size}px`;
+    this.target.style.left = `${margin + Math.random() * (maxX - margin)}px`;
+    this.target.style.top = `${hudHeight + Math.random() * (maxY - hudHeight)}px`;
+  }
+
+  effects(x, y) {
+    const ring = document.createElement('i');
+    ring.className = 'explosion';
+    ring.style.left = `${x - 60}px`;
+    ring.style.top = `${y - 60}px`;
+    document.body.append(ring);
+    setTimeout(() => ring.remove(), 520);
+
+    for (let index = 0; index < 10; index += 1) {
+      const particle = document.createElement('i');
+      const angle = Math.PI * 2 * index / 10;
+      const distance = 55 + Math.random() * 55;
+      particle.className = 'particle';
+      particle.style.left = `${x}px`;
+      particle.style.top = `${y}px`;
+      particle.style.background = index % 2 ? '#c8ff3d' : '#66e7ff';
+      particle.style.setProperty('--x', `${Math.cos(angle) * distance}px`);
+      particle.style.setProperty('--y', `${Math.sin(angle) * distance}px`);
+      document.body.append(particle);
+      setTimeout(() => particle.remove(), 700);
     }
+  }
 
-    bindEvents() {
-        this.targetClickHandler = (e) => {
-            if (this.gameActive && !this.paused) this.handleClick(e);
-        };
-        this.targetTouchHandler = (e) => {
-            e.preventDefault();
-            if (this.gameActive && !this.paused) this.handleClick(e);
-        };
-        this.elements.targetButton.addEventListener('click', this.targetClickHandler);
-        this.elements.targetButton.addEventListener('touchstart', this.targetTouchHandler);
+  showMessage(text) {
+    const message = document.createElement('div');
+    message.className = 'combo-pop';
+    message.textContent = text;
+    document.body.append(message);
+    setTimeout(() => message.remove(), 850);
+  }
 
-        this.missClickHandler = (e) => {
-            if (this.gameActive && !this.paused && !e.target.closest('.target-button, .powerup, .pause-btn, .game-ui')) {
-                this.handleMiss();
-            }
-        };
-        document.addEventListener('click', this.missClickHandler);
+  spawnPowerup() {
+    if ($$('.powerup').length >= 2) return;
+    const types = [
+      { icon: '⚡', label: 'Extra time', effect: 'time' },
+      { icon: '◆', label: '50 points', effect: 'score' },
+      { icon: '✦', label: 'Combo boost', effect: 'combo' }
+    ];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const powerup = document.createElement('button');
+    powerup.type = 'button';
+    powerup.className = `powerup powerup-${type.effect}`;
+    powerup.textContent = '';
+    powerup.dataset.effect = type.effect;
+    powerup.setAttribute('aria-label', type.label);
+    powerup.style.left = `${20 + Math.random() * Math.max(20, window.innerWidth - 94)}px`;
+    powerup.style.top = `${130 + Math.random() * Math.max(20, window.innerHeight - 250)}px`;
+    document.body.append(powerup);
+    setTimeout(() => powerup.remove(), 4500);
+  }
 
-        this.powerupClickHandler = (e) => {
-            if (e.target.classList.contains('powerup')) this.collectPowerup(e.target);
-        };
-        this.powerupTouchHandler = (e) => {
-            if (e.target.classList.contains('powerup')) {
-                e.preventDefault();
-                this.collectPowerup(e.target);
-            }
-        };
-        document.addEventListener('click', this.powerupClickHandler);
-        document.addEventListener('touchstart', this.powerupTouchHandler);
-    }
+  collectPowerup(powerup) {
+    if (powerup.dataset.effect === 'time') this.timeLeft += 10;
+    if (powerup.dataset.effect === 'score') this.score += 50;
+    if (powerup.dataset.effect === 'combo') this.combo += 5;
+    const rect = powerup.getBoundingClientRect();
+    this.effects(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    powerup.remove();
+    this.manager.sound.tone(1450, .15, 700);
+    this.render();
+  }
 
-    handleClick(e) {
-        this.totalClicks++;
-        this.score += this.multiplier;
-        this.combo++;
-        this.clicksInLevel++;
+  pause() {
+    if (!this.active) return;
+    this.paused = true;
+    $('#pauseMenu').classList.remove('hidden');
+  }
 
-        if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+  resume() {
+    this.paused = false;
+    $('#pauseMenu').classList.add('hidden');
+  }
 
-        let x, y;
-        if (e.type === 'touchstart') {
-            const touch = e.touches[0] || e.changedTouches[0];
-            x = touch.clientX;
-            y = touch.clientY;
-        } else {
-            const rect = e.target.getBoundingClientRect();
-            x = rect.left + rect.width / 2;
-            y = rect.top + rect.height / 2;
-        }
+  finish() {
+    if (!this.active) return;
+    this.active = false;
+    clearInterval(this.timer);
+    this.target.hidden = true;
+    const attempts = this.hits + this.misses;
+    this.manager.gameOver({
+      score: this.score,
+      level: this.level,
+      accuracy: attempts ? Math.round(this.hits / attempts * 100) : 0,
+      bestCombo: this.bestCombo
+    });
+  }
 
-        this.createExplosion(x, y);
-        this.createParticles(x, y);
+  vibrate(pattern) {
+    if (this.settings.vibration && navigator.vibrate) navigator.vibrate(pattern);
+  }
 
-        if (this.combo >= 5) {
-            this.showCombo();
-            this.multiplier = Math.min(this.multiplier + 1, 10);
-            this.updateMultiplierDisplay();
-        }
-
-        if (this.clicksInLevel >= 10) this.levelUp();
-
-        const difficultyMod = this.settings.getDifficultyModifier();
-        if (Math.random() < difficultyMod.spawnRate) this.spawnPowerup();
-
-        this.positionTarget();
-        this.updateDisplay();
-        this.playClickSound();
-        this.vibrate(50);
-    }
-
-    handleMiss() {
-        this.missedClicks++;
-        this.combo = 0;
-        this.multiplier = Math.max(1, this.multiplier - 1);
-        this.updateMultiplierDisplay();
-    }
-
-    createExplosion(x, y) {
-        const explosion = document.createElement('div');
-        explosion.className = 'explosion';
-        explosion.style.left = (x - 100) + 'px';
-        explosion.style.top = (y - 100) + 'px';
-        document.body.appendChild(explosion);
-        setTimeout(() => explosion.remove(), 800);
-    }
-
-    createParticles(x, y) {
-        for (let i = 0; i < 15; i++) {
-            const particle = document.createElement('div');
-            particle.className = 'particle';
-            particle.style.position = 'absolute';
-            particle.style.left = x + 'px';
-            particle.style.top = y + 'px';
-            particle.style.width = '6px';
-            particle.style.height = '6px';
-            particle.style.background = ['#ff6b6b', '#ffd700', '#00ffff', '#ff8e53'][Math.floor(Math.random() * 4)];
-            particle.style.borderRadius = '50%';
-            particle.style.zIndex = '999';
-
-            const angle = (Math.PI * 2 * i) / 15;
-            const velocity = 100 + Math.random() * 100;
-            const vx = Math.cos(angle) * velocity;
-            const vy = Math.sin(angle) * velocity;
-
-            particle.style.animation = `particleMove 1s ease-out forwards`;
-            particle.style.setProperty('--vx', vx + 'px');
-            particle.style.setProperty('--vy', vy + 'px');
-
-            document.body.appendChild(particle);
-            setTimeout(() => particle.remove(), 1000);
-        }
-
-        if (!document.getElementById('particleStyle')) {
-            const style = document.createElement('style');
-            style.id = 'particleStyle';
-            style.textContent = `
-                @keyframes particleMove {
-                    0% { transform: translate(0, 0) scale(1); opacity: 1; }
-                    100% { transform: translate(var(--vx), var(--vy)) scale(0); opacity: 0; }
-                }
-            `;
-            document.head.appendChild(style);
-        }
-    }
-
-    showCombo() {
-        const comboEl = document.createElement('div');
-        comboEl.className = 'combo-display';
-        comboEl.textContent = `${this.combo}x COMBO!`;
-        document.body.appendChild(comboEl);
-        setTimeout(() => comboEl.remove(), 1000);
-    }
-
-    levelUp() {
-        this.level++;
-        this.clicksInLevel = 0;
-        const difficultyMod = this.settings.getDifficultyModifier();
-        this.targetSize = Math.max(0.3, this.targetSize - difficultyMod.sizeReduction);
-
-        if (!this.endlessMode) this.timeLeft += Math.floor(10 * difficultyMod.timeBonus);
-
-        const levelUpEl = document.createElement('div');
-        levelUpEl.className = 'combo-display';
-        levelUpEl.textContent = `🎉 LEVEL ${this.level}! 🎉`;
-        levelUpEl.style.color = '#00ffff';
-        levelUpEl.style.textShadow = '0 0 30px #00ffff';
-        document.body.appendChild(levelUpEl);
-        setTimeout(() => levelUpEl.remove(), 1500);
-        this.vibrate(200);
-    }
-
-    spawnPowerup() {
-        const powerup = document.createElement('div');
-        powerup.className = 'powerup';
-        powerup.textContent = ['⚡', '🔥', '💎', '⭐'][Math.floor(Math.random() * 4)];
-        powerup.style.left = Math.random() * (window.innerWidth - 60) + 'px';
-        powerup.style.top = Math.random() * (window.innerHeight - 200) + 100 + 'px';
-        document.body.appendChild(powerup);
-        setTimeout(() => {
-            if (powerup.parentNode) powerup.remove();
-        }, 5000);
-    }
-
-    collectPowerup(powerup) {
-        const effect = powerup.textContent;
-        switch(effect) {
-            case '⚡': this.timeLeft += 15; break;
-            case '🔥': this.multiplier += 2; break;
-            case '💎': this.score += 50; break;
-            case '⭐': this.combo += 5; break;
-        }
-        this.createExplosion(powerup.offsetLeft + 30, powerup.offsetTop + 30);
-        powerup.remove();
-        this.updateMultiplierDisplay();
-        this.updateDisplay();
-        this.vibrate(100);
-    }
-
-    updateMultiplierDisplay() {
-        if (this.multiplier > 1) {
-            this.elements.multiplier.style.display = 'block';
-            this.elements.multiplierValue.textContent = this.multiplier;
-        } else {
-            this.elements.multiplier.style.display = 'none';
-        }
-    }
-
-    positionTarget() {
-        const maxX = window.innerWidth - 200;
-        const maxY = window.innerHeight - 200;
-        const minY = 150;
-        this.elements.targetButton.style.left = Math.random() * maxX + 'px';
-        this.elements.targetButton.style.top = (Math.random() * (maxY - minY) + minY) + 'px';
-        this.elements.targetButton.style.transform = `scale(${this.targetSize})`;
-    }
-
-    updateDisplay() {
-        this.elements.score.textContent = this.score;
-        this.elements.level.textContent = this.level;
-        this.elements.timer.textContent = this.endlessMode ? '∞' : this.timeLeft;
-    }
-
-    startTimer() {
-        this.timer = setInterval(() => {
-            if (this.paused) return;
-            if (!this.endlessMode) {
-                this.timeLeft--;
-                this.updateDisplay();
-                if (this.timeLeft <= 10) {
-                    this.elements.timer.style.color = '#ff0000';
-                    this.elements.timer.style.animation = 'pulse 0.5s ease-in-out infinite';
-                }
-                if (this.timeLeft <= 0) {
-                    this.gameOver();
-                    return;
-                }
-            }
-
-            if (!this.endlessMode && this.timeLeft % 5 === 0 && this.multiplier > 1) {
-                this.multiplier = Math.max(1, this.multiplier - 1);
-                this.combo = 0;
-                this.updateMultiplierDisplay();
-            }
-        }, 1000);
-    }
-
-    pause() {
-        this.paused = true;
-    }
-
-    resume() {
-        this.paused = false;
-    }
-
-    gameOver() {
-        this.gameActive = false;
-        if (this.timer) clearInterval(this.timer);
-        this.elements.targetButton.style.display = 'none';
-
-        const accuracy = this.totalClicks > 0 ? Math.round((this.totalClicks / (this.totalClicks + this.missedClicks)) * 100) : 0;
-        const finalStats = {
-            score: this.score,
-            level: this.level,
-            totalClicks: this.totalClicks,
-            accuracy: accuracy,
-            bestCombo: this.bestCombo
-        };
-
-        GameManager.gameOver(finalStats);
-    }
-
-    playClickSound() {
-        if (!this.settings.soundEnabled) return;
-        try {
-            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            const oscillator = audioContext.createOscillator();
-            const gainNode = audioContext.createGain();
-            oscillator.connect(gainNode);
-            gainNode.connect(audioContext.destination);
-            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
-            oscillator.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.1);
-            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
-            oscillator.start(audioContext.currentTime);
-            oscillator.stop(audioContext.currentTime + 0.1);
-        } catch (e) {}
-    }
-
-    vibrate(duration) {
-        if (this.settings.vibrationEnabled && 'vibrate' in navigator) {
-            navigator.vibrate(duration);
-        }
-    }
-
-    cleanup() {
-        if (this.timer) clearInterval(this.timer);
-        if (this.targetClickHandler) {
-            this.elements.targetButton.removeEventListener('click', this.targetClickHandler);
-        }
-        if (this.targetTouchHandler) {
-            this.elements.targetButton.removeEventListener('touchstart', this.targetTouchHandler);
-        }
-        if (this.missClickHandler) {
-            document.removeEventListener('click', this.missClickHandler);
-        }
-        if (this.powerupClickHandler) {
-            document.removeEventListener('click', this.powerupClickHandler);
-        }
-        if (this.powerupTouchHandler) {
-            document.removeEventListener('touchstart', this.powerupTouchHandler);
-        }
-        document.querySelectorAll('.powerup, .particle, .explosion, .combo-display').forEach(el => el.remove());
-    }
+  cleanup() {
+    this.active = false;
+    clearInterval(this.timer);
+    this.target.removeEventListener('pointerdown', this.onTarget);
+    $('#gameScreen').removeEventListener('pointerdown', this.onArena);
+    document.removeEventListener('pointerdown', this.onPowerup);
+    $$('.powerup, .particle, .explosion, .combo-pop').forEach(element => element.remove());
+    this.target.hidden = true;
+  }
 }
 
-// GameManager - Handles screen transitions and overall game state
 class GameManager {
-    static currentScreen = 'mainMenu';
-    static game = null;
-    static settings = new Settings();
-    static multiplayerGame = null;
+  constructor() {
+    this.settings = new Settings();
+    this.sound = new SoundEngine(this.settings);
+    this.game = null;
+    this.duel = null;
+    this.pendingScore = null;
+    this.rank = Number(localStorage.getItem('clickManiaPlayerPoints')) || 1000;
+  }
 
-    static init() {
-        this.createStarsForScreen('menuStars');
-        this.createStarsForScreen('settingsStars');
-        this.createStarsForScreen('leaderboardStars');
-        this.createStarsForScreen('instructionsStars');
-        this.createStarsForScreen('gameStars');
-        this.updateLeaderboard();
-        this.addEventListeners();
-        this.settings.updateUI();
-        document.getElementById('playerPoints').textContent = this.settings.playerName;
+  init() {
+    ['menuStars', 'settingsStars', 'leaderboardStars', 'instructionsStars', 'gameStars', 'multiplayerStars'].forEach(id => this.createStars(id));
+    this.bind();
+    this.settings.sync();
+    this.updateHome();
+    this.updateLeaderboard();
+    $('#targetButton').hidden = true;
+  }
+
+  bind() {
+    $('#startGameBtn').addEventListener('click', () => this.startGame());
+    $('#instructionsPlayBtn').addEventListener('click', () => this.startGame());
+    $('#multiPlayerBtn').addEventListener('click', () => this.startDuel());
+    $('#settingsBtn').addEventListener('click', () => this.show('settingsMenu'));
+    $('#instructionsBtn').addEventListener('click', () => this.show('instructions'));
+    $('#localLeaderboardBtn').addEventListener('click', () => this.show('globalLeaderboardScreen'));
+    $$('.back-btn').forEach(button => button.addEventListener('click', () => this.showMenu()));
+    $('#clearScoresBtn').addEventListener('click', () => this.clearScores());
+
+    $('#soundToggle').addEventListener('click', () => this.settings.set('sound', !this.settings.sound));
+    $('#vibrationToggle').addEventListener('click', () => this.settings.set('vibration', !this.settings.vibration));
+    $('#difficultySelect').addEventListener('change', event => this.settings.set('difficulty', event.target.value));
+    $('#gameModeSelect').addEventListener('change', event => {
+      this.settings.set('mode', event.target.value);
+      this.updateHome();
+    });
+    $('#saveNameBtn').addEventListener('click', () => this.saveProfile());
+    $('#playerNameInput').addEventListener('keydown', event => {
+      if (event.key === 'Enter') this.saveProfile();
+    });
+
+    $('.pause-btn').addEventListener('click', () => this.game?.pause());
+    $('.resume-btn').addEventListener('click', () => this.game?.resume());
+    $('.restart-btn').addEventListener('click', () => this.startGame());
+    $('.play-again-btn').addEventListener('click', () => this.startGame());
+    $('#saveScoreBtn').addEventListener('click', () => this.saveScore());
+    $('#playerName').addEventListener('keydown', event => {
+      if (event.key === 'Enter') this.saveScore();
+    });
+
+    $('#cancelMatchmakingBtn').addEventListener('click', () => this.showMenu());
+    $('#backToMenuBtn').addEventListener('click', () => this.showMenu());
+    $('#playAgainBtn').addEventListener('click', () => this.startDuel());
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && this.game?.active) {
+        this.game.paused ? this.game.resume() : this.game.pause();
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (this.game?.active && !this.game.paused) this.game.moveTarget();
+      if (this.duel?.active) this.duel.positionTargets();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.game?.active && !this.game.paused) this.game.pause();
+    });
+  }
+
+  createStars(id) {
+    const container = document.getElementById(id);
+    if (!container) return;
+    const amount = window.innerWidth < 600 ? 35 : 65;
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < amount; index += 1) {
+      const star = document.createElement('i');
+      star.className = 'star';
+      star.style.left = `${Math.random() * 100}%`;
+      star.style.top = `${Math.random() * 100}%`;
+      star.style.opacity = String(.18 + Math.random() * .65);
+      star.style.animationDelay = `${Math.random() * 3}s`;
+      fragment.append(star);
     }
+    container.replaceChildren(fragment);
+  }
 
-    static createStarsForScreen(containerId) {
-        const container = document.getElementById(containerId);
-        if (!container) return;
-        container.innerHTML = '';
-        for (let i = 0; i < 100; i++) {
-            const star = document.createElement('div');
-            star.className = 'star';
-            star.style.left = Math.random() * 100 + '%';
-            star.style.top = Math.random() * 100 + '%';
-            star.style.width = Math.random() * 3 + 2 + 'px';
-            star.style.height = star.style.width;
-            star.style.animationDelay = Math.random() * 2 + 's';
-            container.appendChild(star);
-        }
+  show(id) {
+    $$('.screen').forEach(screen => screen.classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+  }
+
+  showMenu() {
+    this.game?.cleanup();
+    this.game = null;
+    this.duel?.cleanup();
+    this.duel = null;
+    $$('.overlay-menu').forEach(overlay => overlay.classList.add('hidden'));
+    this.updateHome();
+    this.show('mainMenu');
+  }
+
+  startGame() {
+    this.game?.cleanup();
+    this.duel?.cleanup();
+    $$('.overlay-menu').forEach(overlay => overlay.classList.add('hidden'));
+    this.show('gameScreen');
+    this.game = new ClickManiaGame(this);
+  }
+
+  gameOver(stats) {
+    this.pendingScore = stats;
+    const labels = [
+      ['SCORE', stats.score],
+      ['LEVEL', stats.level],
+      ['ACCURACY', `${stats.accuracy}%`],
+      ['BEST COMBO', stats.bestCombo]
+    ];
+    const container = $('#finalStats');
+    container.replaceChildren(...labels.map(([label, value]) => {
+      const item = document.createElement('div');
+      item.className = 'stat-item';
+      const name = document.createElement('span');
+      const result = document.createElement('span');
+      result.className = 'stat-value';
+      name.textContent = label;
+      result.textContent = String(value);
+      item.append(name, result);
+      return item;
+    }));
+    $('#playerName').value = this.settings.playerName;
+    $('#nameInput').classList.remove('hidden-score');
+    $('#gameOverScreen').classList.remove('hidden');
+    setTimeout(() => $('#playerName').focus(), 80);
+  }
+
+  saveProfile() {
+    const name = $('#playerNameInput').value.trim().slice(0, 12) || 'Player';
+    this.settings.set('playerName', name);
+    const toast = $('#settingsToast');
+    toast.textContent = 'Profile saved';
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1800);
+  }
+
+  scores() {
+    try {
+      const scores = JSON.parse(localStorage.getItem('clickManiaScores') || '[]');
+      return Array.isArray(scores) ? scores : [];
+    } catch {
+      return [];
     }
+  }
 
-    static showScreen(screenId) {
-        document.querySelectorAll('.menu-screen, #gameScreen, #multiplayerScreen').forEach(screen => {
-            screen.classList.add('hidden');
-        });
-        document.getElementById(screenId).classList.remove('hidden');
-        this.currentScreen = screenId;
-        
-        // Update stars for the new screen
-        if (screenId === 'mainMenu') this.createStarsForScreen('menuStars');
-        if (screenId === 'settingsMenu') this.createStarsForScreen('settingsStars');
-        if (screenId === 'globalLeaderboardScreen') this.createStarsForScreen('leaderboardStars');
-        if (screenId === 'instructions') this.createStarsForScreen('instructionsStars');
-        if (screenId === 'gameScreen') this.createStarsForScreen('gameStars');
+  saveScore() {
+    if (!this.pendingScore) return;
+    const name = $('#playerName').value.trim().slice(0, 12) || this.settings.playerName;
+    this.settings.set('playerName', name);
+    const score = { ...this.pendingScore, name, date: new Date().toISOString() };
+    const scores = [...this.scores(), score].sort((a, b) => b.score - a.score).slice(0, 10);
+    localStorage.setItem('clickManiaScores', JSON.stringify(scores));
+    this.pendingScore = null;
+    $('#nameInput').classList.add('hidden-score');
+    this.updateLeaderboard();
+    this.updateHome();
+  }
+
+  updateLeaderboard() {
+    const container = $('#globalLeaderboardList');
+    const scores = this.scores();
+    if (!scores.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      const title = document.createElement('strong');
+      title.textContent = 'No records. Yet.';
+      empty.append(title, document.createTextNode('Complete a run to enter the Hall of Fame.'));
+      container.replaceChildren(empty);
+      return;
     }
+    container.replaceChildren(...scores.map((score, index) => {
+      const row = document.createElement('div');
+      row.className = 'leaderboard-entry';
+      const values = [`#${index + 1}`, score.name || 'Player', score.score, score.level];
+      const classes = ['leaderboard-rank', 'leaderboard-name', 'leaderboard-score', 'leaderboard-level'];
+      values.forEach((value, valueIndex) => {
+        const cell = document.createElement('div');
+        cell.className = classes[valueIndex];
+        cell.textContent = valueIndex === 3 ? `L${value}` : String(value);
+        row.append(cell);
+      });
+      return row;
+    }));
+  }
 
-    static showMainMenu() {
-        this.showScreen('mainMenu');
-        if (this.game) {
-            this.game.cleanup();
-            this.game = null;
-        }
-        if (this.multiplayerGame) {
-            this.multiplayerGame = null;
-        }
+  clearScores() {
+    if (!this.scores().length) return;
+    if (window.confirm('Are you sure you want to clear the local Hall of Fame?')) {
+      localStorage.removeItem('clickManiaScores');
+      this.updateLeaderboard();
+      this.updateHome();
     }
+  }
 
-    static showSettings() {
-        this.showScreen('settingsMenu');
-        this.settings.updateUI();
-    }
+  updateHome() {
+    const scores = this.scores();
+    $('#homeBestScore').textContent = String(scores[0]?.score || 0);
+    $('#homeRank').textContent = String(this.rank);
+    $('#homeMode').textContent = MODES[this.settings.mode].label.toUpperCase();
+  }
 
-    static showLeaderboard() {
-        this.showScreen('globalLeaderboardScreen');
-        this.updateLeaderboard();
-    }
+  updateRank(change) {
+    this.rank = Math.max(0, this.rank + change);
+    localStorage.setItem('clickManiaPlayerPoints', String(this.rank));
+    this.updateHome();
+  }
 
-    static showInstructions() {
-        this.showScreen('instructions');
-    }
-
-    static startGame() {
-        this.showScreen('gameScreen');
-        this.game = new ClickManiaGame();
-    }
-
-    static pauseGame() {
-        if (this.game && this.game.gameActive) {
-            this.game.pause();
-            document.getElementById('pauseMenu').classList.remove('hidden');
-        }
-    }
-
-    static resumeGame() {
-        document.getElementById('pauseMenu').classList.add('hidden');
-        if (this.game) {
-            this.game.resume();
-        }
-    }
-
-    static restartGame() {
-        document.getElementById('pauseMenu').classList.add('hidden');
-        document.getElementById('gameOverScreen').classList.add('hidden');
-        if (this.game) {
-            this.game.cleanup();
-        }
-        this.startGame();
-    }
-
-    static exitToMenu() {
-        document.getElementById('pauseMenu').classList.add('hidden');
-        document.getElementById('gameOverScreen').classList.add('hidden');
-        this.showMainMenu();
-    }
-
-    static gameOver(finalStats) {
-        const gameOverScreen = document.getElementById('gameOverScreen');
-        const finalStatsEl = document.getElementById('finalStats');
-        const nameInput = document.getElementById('nameInput');
-
-        finalStatsEl.innerHTML = `
-            <div class="stat-item">
-                <span>Final Score:</span>
-                <span class="stat-value">${finalStats.score}</span>
-            </div>
-            <div class="stat-item">
-                <span>Level Reached:</span>
-                <span class="stat-value">${finalStats.level}</span>
-            </div>
-            <div class="stat-item">
-                <span>Total Clicks:</span>
-                <span class="stat-value">${finalStats.totalClicks}</span>
-            </div>
-            <div class="stat-item">
-                <span>Accuracy:</span>
-                <span class="stat-value">${finalStats.accuracy}%</span>
-            </div>
-            <div class="stat-item">
-                <span>Best Combo:</span>
-                <span class="stat-value">${finalStats.bestCombo}x</span>
-            </div>
-        `;
-
-        // Check if score qualifies for leaderboard
-        if (this.isHighScore(finalStats.score)) {
-            nameInput.style.display = 'block';
-            document.getElementById('playerName').focus();
-        } else {
-            nameInput.style.display = 'none';
-        }
-
-        gameOverScreen.classList.remove('hidden');
-    }
-
-    static isHighScore(score) {
-        const scores = JSON.parse(localStorage.getItem('clickManiaScores') || '[]');
-        return scores.length < 10 || score > scores[scores.length - 1]?.score;
-    }
-
-    static saveScore() {
-        const name = document.getElementById('playerName').value.trim() || 'Anonymous';
-        const score = this.game.score;
-        const level = this.game.level;
-        let scores = JSON.parse(localStorage.getItem('clickManiaScores') || '[]');
-        scores.push({ name, score, level, date: new Date().toLocaleDateString() });
-        scores.sort((a, b) => b.score - a.score);
-        scores = scores.slice(0, 10); // Keep top 10
-        localStorage.setItem('clickManiaScores', JSON.stringify(scores));
-        document.getElementById('nameInput').style.display = 'none';
-        this.updateLeaderboard();
-    }
-
-    static updateLeaderboard() {
-        const leaderboardList = document.getElementById('globalLeaderboardList');
-        const scores = JSON.parse(localStorage.getItem('clickManiaScores') || '[]');
-        if (scores.length === 0) {
-            leaderboardList.innerHTML = '<div style="text-align:center;color:#666;padding:40px;">No scores yet!<br>Play a game to set a record!</div>';
-            return;
-        }
-        leaderboardList.innerHTML = scores.map((score, index) => `
-            <div class="leaderboard-entry">
-                <div class="leaderboard-rank">#${index + 1}</div>
-                <div class="leaderboard-name">${score.name}</div>
-                <div class="leaderboard-score">${score.score}</div>
-                <div class="leaderboard-level">Lvl ${score.level}</div>
-            </div>
-        `).join('');
-    }
-
-    static clearLeaderboard() {
-        if (confirm('Are you sure you want to clear all scores?')) {
-            localStorage.removeItem('clickManiaScores');
-            this.updateLeaderboard();
-        }
-    }
-
-    static startMultiplayer() {
-        this.showScreen('multiplayerScreen');
-        this.multiplayerGame = new MultiplayerGame();
-        this.multiplayerGame.startMatchmaking();
-    }
-
-    static addEventListeners() {
-        // Main menu buttons
-        document.querySelector('#mainMenu .menu-btn.primary').addEventListener('click', () => this.startGame());
-        document.querySelector('#mainMenu .menu-btn:not(.primary):not(.multiplayer):not(#instructionsBtn)').addEventListener('click', () => this.showSettings());
-        document.getElementById('globalLeaderboardBtn').addEventListener('click', () => this.showLeaderboard());
-        document.getElementById('instructionsBtn').addEventListener('click', () => this.showInstructions());
-        document.getElementById('multiPlayerBtn').addEventListener('click', () => this.startMultiplayer());
-
-        // Back buttons
-        document.querySelectorAll('.back-btn').forEach(btn => {
-            btn.addEventListener('click', () => this.showMainMenu());
-        });
-
-        // Settings menu
-        document.getElementById('soundToggle').addEventListener('click', () => this.settings.toggleSound());
-        document.getElementById('vibrationToggle').addEventListener('click', () => this.settings.toggleVibration());
-        document.getElementById('difficultySelect').addEventListener('change', (e) => this.settings.changeDifficulty(e.target.value));
-        document.getElementById('gameModeSelect').addEventListener('change', (e) => this.settings.changeGameMode(e.target.value));
-        document.getElementById('saveNameBtn').addEventListener('click', () => {
-            this.settings.savePlayerName(document.getElementById('playerNameInput').value);
-            alert('Name saved successfully!');
-        });
-
-        // Game controls
-        document.querySelector('.pause-btn').addEventListener('click', () => this.pauseGame());
-        document.querySelector('.resume-btn').addEventListener('click', () => this.resumeGame());
-        document.querySelector('.restart-btn').addEventListener('click', () => this.restartGame());
-
-        // Game over buttons
-        document.querySelector('.play-again-btn').addEventListener('click', () => this.restartGame());
-        document.getElementById('saveScoreBtn').addEventListener('click', () => this.saveScore());
-
-        // Handle Enter key in name input
-        document.getElementById('playerName').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                this.saveScore();
-            }
-        });
-
-        // Multiplayer buttons
-        document.getElementById('cancelMatchmakingBtn').addEventListener('click', () => this.showMainMenu());
-        document.getElementById('backToMenuBtn').addEventListener('click', () => this.showMainMenu());
-        document.getElementById('playAgainBtn').addEventListener('click', () => this.startMultiplayer());
-    }
+  startDuel() {
+    this.game?.cleanup();
+    this.duel?.cleanup();
+    $$('.overlay-menu').forEach(overlay => overlay.classList.add('hidden'));
+    this.show('multiplayerScreen');
+    this.duel = new DuelGame(this);
+    this.duel.matchmake();
+  }
 }
 
-// Multiplayer Game Class
-class MultiplayerGame {
-    constructor() {
-        this.player1Score = 0;
-        this.player2Score = 0;
-        this.gameTime = 30;
-        this.gameActive = false;
-        this.gameTimer = null;
-        this.player2Bot = new OpponentBot();
-        
-        this.elements = {
-            player1Target: document.getElementById('player1Target'),
-            player1ScoreValue: document.getElementById('player1ScoreValue'),
-            player2ScoreValue: document.getElementById('player2ScoreValue'),
-            gameTimer: document.getElementById('multiplayerTimer'),
-            player2Name: document.getElementById('player2Name'),
-            player2NameDisplay: document.getElementById('player2NameDisplay')
-        };
+class DuelGame {
+  constructor(manager) {
+    this.manager = manager;
+    this.active = false;
+    this.cancelled = false;
+    this.playerScore = 0;
+    this.botScore = 0;
+    this.time = 30;
+    this.timers = new Set();
+    this.botTimer = null;
+    this.gameTimer = null;
+    this.playerTarget = $('#player1Target');
+    this.botTarget = $('#player2Target');
+    this.onHit = event => {
+      event.stopPropagation();
+      if (this.active) this.playerHit();
+    };
+    this.playerTarget.addEventListener('pointerdown', this.onHit);
+  }
 
-        this.bindEvents();
-    }
+  later(callback, delay) {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      if (!this.cancelled) callback();
+    }, delay);
+    this.timers.add(timer);
+    return timer;
+  }
 
-    bindEvents() {
-        this.elements.player1Target.addEventListener('click', () => {
-            if (this.gameActive) {
-                this.handlePlayer1Click();
-            }
-        });
-    }
+  matchmake() {
+    this.cancelled = false;
+    $('#matchmakingScreen').classList.remove('hidden');
+    $('#multiplayerGameScreen').classList.add('hidden');
+    $('#matchResultScreen').classList.add('hidden');
+    $('#player2Name').textContent = 'SCANNING…';
+    $('#player2Loading').textContent = 'CONNECTING';
+    $('#playerDisplayName').textContent = this.manager.settings.playerName.toUpperCase();
+    $('#playerPoints').textContent = String(this.manager.rank);
+    this.later(() => {
+      const names = ['NOVA', 'VIPER', 'GLITCH', 'PULSE', 'ZERO', 'KRAKEN', 'PIXEL', 'BLITZ'];
+      this.botName = `${names[Math.floor(Math.random() * names.length)]}-${Math.floor(10 + Math.random() * 89)}`;
+      $('#player2Name').textContent = this.botName;
+      $('#player2NameDisplay').textContent = this.botName;
+      $('#player2Loading').textContent = 'OPPONENT FOUND';
+      this.later(() => this.countdown(), 700);
+    }, 1200 + Math.random() * 900);
+  }
 
-    async startMatchmaking() {
-        // Show matchmaking screen
-        document.getElementById('matchmakingScreen').classList.remove('hidden');
-        document.getElementById('multiplayerGameScreen').classList.add('hidden');
-        
-        // Simulate finding opponent
-        await this.simulateMatchmaking();
-        this.startCountdown();
-    }
-
-    async simulateMatchmaking() {
-        return new Promise((resolve) => {
-            // Simulate different connection times
-            const connectionTime = 2000 + Math.random() * 3000;
-            
-            setTimeout(() => {
-                // Hide loading, show opponent found
-                document.getElementById('player2Loading').classList.add('hidden');
-                const opponentName = this.generateOpponentName();
-                this.elements.player2Name.textContent = opponentName;
-                this.elements.player2NameDisplay.textContent = opponentName;
-                resolve();
-            }, connectionTime);
-        });
-    }
-
-    generateOpponentName() {
-        const names = ['ProClicker', 'SpeedDemon', 'ClickMaster', 'Lightning', 'Tornado', 'Blaze', 'Storm', 'Viper', 'Phoenix', 'Cyber'];
-        const numbers = Math.floor(Math.random() * 9999);
-        return names[Math.floor(Math.random() * names.length)] + numbers;
-    }
-
-    startCountdown() {
-        const countdownScreen = document.getElementById('countdownScreen');
-        const countdownNumber = document.getElementById('countdownNumber');
-        
-        countdownScreen.classList.remove('hidden');
-        
-        let count = 3;
-        const countdownInterval = setInterval(() => {
-            if (count > 0) {
-                countdownNumber.textContent = count;
-                countdownNumber.className = 'countdown-number';
-                this.playCountdownSound(count);
-                count--;
-            } else {
-                countdownNumber.textContent = 'GO!';
-                countdownNumber.className = 'countdown-number go';
-                this.playCountdownSound(0);
-                
-                setTimeout(() => {
-                    countdownScreen.classList.add('hidden');
-                    this.startGame();
-                }, 1000);
-                
-                clearInterval(countdownInterval);
-            }
-        }, 1000);
-    }
-
-    startGame() {
-        this.gameActive = true;
-        this.player1Score = 0;
-        this.player2Score = 0;
-        this.gameTime = 30;
-        
-        // Show game UI
-        document.getElementById('matchmakingScreen').classList.add('hidden');
-        document.getElementById('multiplayerGameScreen').classList.remove('hidden');
-        document.getElementById('player1UI').classList.remove('hidden');
-        document.getElementById('player2UI').classList.remove('hidden');
-        document.getElementById('player1Waiting').classList.add('hidden');
-        
-        // Show targets
-        this.elements.player1Target.classList.remove('hidden');
-        document.getElementById('player2Target').classList.remove('hidden');
-        
-        // Reset scores
-        this.elements.player1ScoreValue.textContent = '0';
-        this.elements.player2ScoreValue.textContent = '0';
-        this.elements.gameTimer.textContent = '30';
-        
-        // Position targets
-        this.positionPlayer1Target();
-        this.positionPlayer2Target();
-        
-        // Start opponent bot
-        this.player2Bot.start(this);
-        
-        // Start game timer
-        this.startGameTimer();
-    }
-
-    startGameTimer() {
-        if (this.gameTimer) clearInterval(this.gameTimer);
-        
-        this.gameTimer = setInterval(() => {
-            this.gameTime--;
-            this.elements.gameTimer.textContent = this.gameTime;
-            
-            if (this.gameTime <= 0) {
-                this.endGame();
-            }
-        }, 1000);
-    }
-
-    handlePlayer1Click() {
-        this.player1Score++;
-        this.elements.player1ScoreValue.textContent = this.player1Score;
-        this.positionPlayer1Target();
-        this.createClickEffect(this.elements.player1Target);
-        this.playClickSound();
-    }
-
-    positionPlayer1Target() {
-        const gameArea = document.getElementById('player1GameArea');
-        const rect = gameArea.getBoundingClientRect();
-        const maxX = rect.width - 100;
-        const maxY = rect.height - 100;
-        const minY = 50;
-        
-        this.elements.player1Target.style.left = Math.random() * maxX + 'px';
-        this.elements.player1Target.style.top = (Math.random() * (maxY - minY) + minY) + 'px';
-    }
-
-    positionPlayer2Target() {
-        const gameArea = document.getElementById('player2GameArea');
-        const rect = gameArea.getBoundingClientRect();
-        const maxX = rect.width - 100;
-        const maxY = rect.height - 100;
-        const minY = 50;
-        
-        const target = document.getElementById('player2Target');
-        target.style.left = Math.random() * maxX + 'px';
-        target.style.top = (Math.random() * (maxY - minY) + minY) + 'px';
-    }
-
-    createClickEffect(target) {
-        const rect = target.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        
-        // Create explosion effect
-        const explosion = document.createElement('div');
-        explosion.style.position = 'fixed';
-        explosion.style.left = (x - 50) + 'px';
-        explosion.style.top = (y - 50) + 'px';
-        explosion.style.width = '100px';
-        explosion.style.height = '100px';
-        explosion.style.borderRadius = '50%';
-        explosion.style.background = 'radial-gradient(circle, rgba(255,107,107,0.8) 0%, rgba(255,142,83,0.6) 30%, transparent 70%)';
-        explosion.style.animation = 'explode 0.6s ease-out forwards';
-        explosion.style.pointerEvents = 'none';
-        explosion.style.zIndex = '999';
-        
-        document.body.appendChild(explosion);
-        setTimeout(() => explosion.remove(), 600);
-    }
-
-    endGame() {
-        this.gameActive = false;
-        if (this.gameTimer) {
-            clearInterval(this.gameTimer);
-        }
-        
-        this.player2Bot.stop();
-        
-        // Hide game elements
-        this.elements.player1Target.classList.add('hidden');
-        document.getElementById('player2Target').classList.add('hidden');
-        
-        // Determine winner and show results
-        this.showResults();
-    }
-
-    showResults() {
-        const resultScreen = document.getElementById('matchResultScreen');
-        const resultTitle = document.getElementById('resultTitle');
-        const resultStats = document.getElementById('resultStats');
-        const pointsChangeEl = document.getElementById('pointsChange');
-
-        let outcome = '';
-        let pointsChange = 0;
-
-        if (this.player1Score > this.player2Score) {
-            outcome = 'win';
-            pointsChange = +25;
-            resultTitle.textContent = '🏆 VICTORY! 🏆';
-            resultTitle.className = 'result-title win';
-            pointsChangeEl.className = 'points-change positive';
-            pointsChangeEl.textContent = `+${pointsChange} Points!`;
-        } else if (this.player1Score < this.player2Score) {
-            outcome = 'lose';
-            pointsChange = -15;
-            resultTitle.textContent = '💥 DEFEAT 💥';
-            resultTitle.className = 'result-title lose';
-            pointsChangeEl.className = 'points-change negative';
-            pointsChangeEl.textContent = `${pointsChange} Points`;
-        } else {
-            outcome = 'draw';
-            pointsChange = 0;
-            resultTitle.textContent = '🤝 DRAW 🤝';
-            resultTitle.className = 'result-title draw';
-            pointsChangeEl.className = 'points-change';
-            pointsChangeEl.textContent = `0 Points`;
-        }
-
-        resultStats.innerHTML = `
-            <div class="stat-item">
-                <span>You:</span>
-                <span class="stat-value">${this.player1Score}</span>
-            </div>
-            <div class="stat-item">
-                <span>${this.elements.player2Name.textContent}:</span>
-                <span class="stat-value">${this.player2Score}</span>
-            </div>
-        `;
-
-        resultScreen.classList.remove('hidden');
-    }
-
-    playClickSound() {
-        if (!GameManager.settings.soundEnabled) return;
-        try {
-            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            const oscillator = audioContext.createOscillator();
-            const gainNode = audioContext.createGain();
-            oscillator.connect(gainNode);
-            gainNode.connect(audioContext.destination);
-            oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
-            oscillator.frequency.exponentialRampToValueAtTime(300, audioContext.currentTime + 0.1);
-            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
-            oscillator.start(audioContext.currentTime);
-            oscillator.stop(audioContext.currentTime + 0.1);
-        } catch (e) {}
-    }
-
-    playCountdownSound(step) {
-        this.playClickSound();
-    }
-}
-
-// Opponent Bot Class
-class OpponentBot {
-    constructor() {
-        this.interval = null;
-        this.score = 0;
-    }
-
-    start(game) {
-        this.interval = setInterval(() => {
-            if (!game.gameActive) return;
-            this.score++;
-            game.player2Score = this.score;
-            game.elements.player2ScoreValue.textContent = this.score;
-            game.positionPlayer2Target();
-        }, 500 + Math.random() * 300); // simulate realistic clicking
-    }
-
-    stop() {
-        if (this.interval) clearInterval(this.interval);
-        this.score = 0;
-    }
-}
-
-function startCountdown() {
+  countdown() {
+    $('#matchmakingScreen').classList.add('hidden');
+    const overlay = $('#countdownScreen');
+    const number = $('#countdownNumber');
+    overlay.classList.remove('hidden');
     let count = 3;
-    const countdownInterval = setInterval(() => {
-        if (count > 0) {
-            countdownNumber.textContent = count;
-            countdownNumber.className = 'countdown-number';
-            count--;
-        } else {
-            countdownNumber.textContent = 'GO!';
-            countdownNumber.className = 'countdown-number go';
-            clearInterval(countdownInterval);
-        }
+    const step = () => {
+      number.textContent = count > 0 ? String(count) : 'GO';
+      number.style.animation = 'none';
+      void number.offsetWidth;
+      number.style.animation = '';
+      this.manager.sound.tone(count > 0 ? 480 + count * 80 : 950, .1, 320);
+      if (count === 0) {
+        this.later(() => {
+          overlay.classList.add('hidden');
+          this.start();
+        }, 650);
+        return;
+      }
+      count -= 1;
+      this.later(step, 720);
+    };
+    step();
+  }
+
+  start() {
+    this.active = true;
+    this.playerScore = 0;
+    this.botScore = 0;
+    this.time = 30;
+    $('#multiplayerGameScreen').classList.remove('hidden');
+    $('#player1Waiting').classList.add('hidden');
+    this.playerTarget.classList.remove('hidden');
+    this.botTarget.classList.remove('hidden');
+    this.render();
+    this.positionTargets();
+
+    const botDelay = Math.max(420, 740 - Math.floor(Math.random() * 150));
+    this.botTimer = setInterval(() => this.botHit(), botDelay);
+    this.gameTimer = setInterval(() => {
+      this.time -= 1;
+      this.render();
+      if (this.time <= 0) this.finish();
     }, 1000);
-}
+  }
 
-function generateOpponentName() {
-    const names = ['ProClicker', 'SpeedDemon', 'ClickMaster'];
-    return names[Math.floor(Math.random() * names.length)] + Math.floor(Math.random() * 9999);
-}
+  render() {
+    $('#player1ScoreValue').textContent = String(this.playerScore);
+    $('#player2ScoreValue').textContent = String(this.botScore);
+    $('#multiplayerTimer').textContent = String(Math.max(0, this.time));
+  }
 
-function createClickEffect(target) {
-    const explosion = document.createElement('div');
-    explosion.style.background = 'radial-gradient(circle, rgba(255,107,107,0.8) 0%, rgba(255,142,83,0.6) 30%, transparent 70%)';
-    explosion.style.animation = 'explode 0.6s ease-out forwards';
-    document.body.appendChild(explosion);
-}
+  playerHit() {
+    this.playerScore += 1;
+    const rect = this.playerTarget.getBoundingClientRect();
+    this.spark(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    this.manager.sound.tone(780, .07, 360);
+    this.position(this.playerTarget, $('#player1GameArea'));
+    this.render();
+  }
 
-class GameState {
-    constructor() {
-        this.playerPoints = parseInt(localStorage.getItem('clickManiaPlayerPoints')) || 1000;
+  botHit() {
+    if (!this.active) return;
+    this.botScore += 1;
+    this.position(this.botTarget, $('#player2GameArea'));
+    this.render();
+  }
+
+  positionTargets() {
+    this.position(this.playerTarget, $('#player1GameArea'));
+    this.position(this.botTarget, $('#player2GameArea'));
+  }
+
+  position(target, area) {
+    const rect = area.getBoundingClientRect();
+    const size = target.offsetWidth || 88;
+    const padding = 14;
+    const topSpace = 65;
+    const maxX = Math.max(padding, rect.width - size - padding);
+    const maxY = Math.max(topSpace, rect.height - size - padding);
+    target.style.left = `${padding + Math.random() * (maxX - padding)}px`;
+    target.style.top = `${topSpace + Math.random() * (maxY - topSpace)}px`;
+  }
+
+  spark(x, y) {
+    const ring = document.createElement('i');
+    ring.className = 'explosion';
+    ring.style.left = `${x - 60}px`;
+    ring.style.top = `${y - 60}px`;
+    document.body.append(ring);
+    setTimeout(() => ring.remove(), 520);
+  }
+
+  finish() {
+    if (!this.active) return;
+    this.active = false;
+    clearInterval(this.botTimer);
+    clearInterval(this.gameTimer);
+    this.playerTarget.classList.add('hidden');
+    this.botTarget.classList.add('hidden');
+
+    let change = 0;
+    let title = 'Draw';
+    let resultClass = 'draw';
+    if (this.playerScore > this.botScore) {
+      change = 25;
+      title = 'Victory';
+      resultClass = 'win';
+    } else if (this.playerScore < this.botScore) {
+      change = -15;
+      title = 'Defeat';
+      resultClass = 'lose';
     }
-    
-    updatePoints(change) {
-        this.playerPoints = Math.max(0, this.playerPoints + change);
-        localStorage.setItem('clickManiaPlayerPoints', this.playerPoints.toString());
-    }
+    this.manager.updateRank(change);
+    const resultTitle = $('#resultTitle');
+    resultTitle.textContent = title;
+    resultTitle.className = `result-title ${resultClass}`;
+    const points = $('#pointsChange');
+    points.textContent = `${change > 0 ? '+' : ''}${change} rank`;
+    points.className = `points-change ${change > 0 ? 'positive' : change < 0 ? 'negative' : ''}`;
+
+    const results = $('#resultStats');
+    results.replaceChildren(
+      this.resultRow('YOU', this.playerScore),
+      this.resultRow(this.botName || 'BOT', this.botScore)
+    );
+    $('#matchResultScreen').classList.remove('hidden');
+    this.manager.sound.tone(change > 0 ? 1200 : 280, .25, change > 0 ? 600 : 120);
+  }
+
+  resultRow(name, score) {
+    const row = document.createElement('div');
+    row.className = 'stat-item';
+    const label = document.createElement('span');
+    const value = document.createElement('span');
+    value.className = 'stat-value';
+    label.textContent = name;
+    value.textContent = String(score);
+    row.append(label, value);
+    return row;
+  }
+
+  cleanup() {
+    this.cancelled = true;
+    this.active = false;
+    this.timers.forEach(timer => clearTimeout(timer));
+    this.timers.clear();
+    clearInterval(this.botTimer);
+    clearInterval(this.gameTimer);
+    this.playerTarget.removeEventListener('pointerdown', this.onHit);
+    this.playerTarget.classList.add('hidden');
+    this.botTarget.classList.add('hidden');
+    $$('.particle, .explosion').forEach(element => element.remove());
+  }
 }
 
-// Initialize the game when page loads
-window.addEventListener('load', () => {
-    GameManager.init();
-});
-
-// Prevent zooming on mobile devices
-document.addEventListener('touchmove', function(e) {
-    if (e.scale !== 1) e.preventDefault();
-}, { passive: false });
-
-// Handle visibility change (pause when tab is not active)
-document.addEventListener('visibilitychange', function() {
-    if (GameManager.game && GameManager.game.gameActive && document.hidden) {
-        GameManager.pauseGame();
-    }
-});
+const manager = new GameManager();
+window.addEventListener('DOMContentLoaded', () => manager.init());
